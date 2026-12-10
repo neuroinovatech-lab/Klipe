@@ -28,6 +28,7 @@ import skia
 
 from .fonts import FontRegistry
 from .caption_presets import classificar, resolver
+from .caption_duas_vozes import NOME as DUAS_VOZES, DuasVozes
 from .text import Shadow, TextBlock, css_color
 
 # Constantes que vem do TSX e nao sao configuraveis pela UI
@@ -40,7 +41,7 @@ LINE_HEIGHT = 1.25
 # So o que esta REALMENTE portado entra aqui: anunciar um estilo que nao
 # desenha certo faria o render sair errado calado.
 ESTILOS = ("outline", "boxed", "destaque", "editorial", "forte-caixa",
-           "serif-mista", "words")
+           "serif-mista", "words", DUAS_VOZES)
 
 # `boxed` — a legenda de caixa, o visual CapCut/Premiere. Do TSX (linha ~5466):
 #   padding: 6px 18px ; borderRadius: 14 ; fontWeight 900 ; uppercase
@@ -140,6 +141,28 @@ class CaptionRenderer:
             key=lambda c: float(c["startSec"]))
         self._palavras: dict[str, Palavra] = {}
         self._banda = None
+        # `duas-vozes` tem layout proprio (duas fontes, duas linhas, letra a
+        # letra) e mora em caption_duas_vozes; aqui so se delega a ele.
+        dv = [c for c in self.legendas if (c.get("subStyle") or self.estilo) == DUAS_VOZES]
+        self._dv = DuasVozes(cfg, width, height, self.reg, dv) if dv else None
+
+    def _dv_ativa(self, frame: float):
+        """A legenda ativa, se ela for do estilo duas-vozes, e o instante."""
+        if self._dv is None:
+            return None, 0.0
+        t = (frame / self.fps) * self.rate
+        c = self._ativa_em(t)
+        if c is not None and (c.get("subStyle") or self.estilo) == DUAS_VOZES:
+            return c, t
+        return None, t
+
+    def quadro_vitrine(self, padrao: float) -> float:
+        """Quadro da miniatura do painel: o padrao, ou o bloco inteiro no duas-vozes."""
+        if self._dv is not None and self.legendas:
+            t = self._dv.quadro_vitrine(self.legendas[0])
+            if t is not None:
+                return t / self.rate * self.fps
+        return padrao
 
     # ── construcao das palavras ───────────────────────────────────────────
     def _resolver_cor(self, v):
@@ -234,6 +257,8 @@ class CaptionRenderer:
         ativa = self._ativa_em(t)
         if not ativa:
             return None
+        if (ativa.get("subStyle") or self.estilo) == DUAS_VOZES:
+            return None         # desenhada pelo DuasVozes, nao pelo flex
         palavras_txt = [w for w in (ativa.get("text") or "").split() if w]
         if not palavras_txt:
             return None
@@ -284,6 +309,9 @@ class CaptionRenderer:
 
     def signature(self, frame: float):
         """Frames com a mesma assinatura sao identicos — quem renderiza pula."""
+        c, t = self._dv_ativa(frame)
+        if c is not None:
+            return self._dv.signature(c, t)
         e = self.estado(frame)
         if e is None:
             return ("vazio",)
@@ -342,6 +370,11 @@ class CaptionRenderer:
         canvas.drawRRect(rect, skia.Paint(AntiAlias=True, Color=fundo))
 
     def draw_frame(self, canvas: skia.Canvas, frame: float, estado: EstadoGrupo | None = None):
+        if estado is None:
+            c, t = self._dv_ativa(frame)
+            if c is not None:
+                self._dv.draw(canvas, c, t)
+                return
         e = self.estado(frame) if estado is None else estado
         if e is None:
             return
@@ -428,6 +461,9 @@ class CaptionRenderer:
 
         vistos = set()
         for c in self.legendas:
+            est = c.get("subStyle") or self.estilo
+            if est == DUAS_VOZES:
+                continue        # a faixa dela vem do DuasVozes, logo abaixo
             palavras_txt = [w for w in (c.get("text") or "").split() if w]
             total = math.ceil(len(palavras_txt) / self.wpg) if palavras_txt else 0
             for gi in range(total):
@@ -435,7 +471,6 @@ class CaptionRenderer:
                 if grupo in vistos:
                     continue
                 vistos.add(grupo)
-                est = c.get("subStyle") or self.estilo
                 palavras = [self.palavra(w, est, pa)
                             for w, pa in zip(grupo, classificar(list(grupo)))]
                 linhas = self._linhas(palavras)
@@ -454,6 +489,11 @@ class CaptionRenderer:
                         pior_topo = min(pior_topo, t0)
                         pior_base = max(pior_base, b0)
                     y += alt_est + self.gap_row
+
+        if self._dv is not None:
+            t0, b0 = self._dv.band()
+            if b0 > t0:
+                pior_topo, pior_base = min(pior_topo, t0), max(pior_base, b0)
 
         if pior_base <= pior_topo:      # sem legenda nenhuma
             self._banda = (0, 0)

@@ -460,6 +460,11 @@ def ensure_individual_titles(cfg, force=False, max_workers=4):
     titles = cfg.get("titles", [])
     if not titles:
         return []
+    # efeito de video: leva no proprio titulo o video, a mascara e o segundo
+    # real que cobre (opcoes._fonte). Entra no hash, entao mover o item ou
+    # trocar o video do projeto renderiza de novo — o resto segue igual.
+    from motioncore.efeito_fonte import injetar as _injetar_efeito
+    titles = [_injetar_efeito(t, cfg, PUBLIC) for t in titles]
 
     cache_dir = CACHE_BASE / "titles_indiv"
     cache_dir.mkdir(exist_ok=True)
@@ -1516,6 +1521,13 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     # Titles: SEMPRE CPU (ProRes 4444 alpha nao tem CUDA decode)
     # Audios: nao precisa
     inputs_with_flags = []  # list[(extra_flags, path)]
+
+    # B-roll com keyframes de posição/escala ou degradê: o ffmpeg não muda o
+    # tamanho de uma camada quadro a quadro, então ele entra já ASSADO, como
+    # camada cor|alpha do tamanho do quadro, com as contas do preview
+    # (motioncore/broll_anim.py). Daqui pra baixo é um b-roll `alpha` comum.
+    from motioncore.broll_anim import assar_animados
+    cfg = assar_animados(cfg, PUBLIC, CACHE_BASE / "brolls_anim", FFMPEG_EXTERNAL, log=log)
 
     inputs_with_flags.append(
         (["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"] if gpu_pipeline else [], str(source))

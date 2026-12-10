@@ -41,6 +41,26 @@ jobs:
       - name: Verify bundled sound library
         run: node --test tests/sfx-library.test.cjs
 
+      - name: Testar som local (efeito, musica e narracao)
+        run: node --test tests/som-api.test.cjs
+
+      - name: Caminhos do Windows escritos certo no codigo
+        run: node --test tests/caminhos-windows.test.cjs
+
+      - name: Testar AutoEdit (legenda, zoom, destaques e API com worker falso)
+        run: node --test tests/autoedit.test.cjs
+      - name: Testar copiar estilo de um video (ficha, leitura do Claude e API com medidor falso)
+        run: node --test tests/autoedit-estilo.test.cjs
+
+      - name: Testar Claude via CLIProxy (proxy falso, modelo reserva, erros, so 127.0.0.1)
+        run: node --test tests/claude-local.test.cjs
+
+      - name: Testar cenas do Higgsfield (contra um Higgsfield falso)
+        run: node --test tests/higgsfield.test.cjs
+
+      - name: Testar preview e camadas de b-roll ao reabrir
+        run: node --test tests/preview-reabrir.test.cjs tests/foreground-sync.test.cjs
+
       - name: Validar scripts Python
         run: python -m compileall -q -x "(^|/)(node_modules|\.git)/" .
 

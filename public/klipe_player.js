@@ -71,13 +71,130 @@ const KlipeVideoTransform = (() => {
 })();
 if (typeof window !== 'undefined') window.KlipeVideoTransform = KlipeVideoTransform;
 
-const VS_FONTE = `attribute vec2 p; varying vec2 uv;
+// ── b-roll animado: keyframes de posição/escala e máscara em degradê ─────
+// As contas são as do MotionCore (motioncore/cena/valores.py) e o render assa
+// o b-roll com elas mesmas (motioncore/broll_anim.py): `[t, valor, easing]`,
+// `t` em segundos desde o início do CLIPE, o easing do keyframe i governa o
+// trecho i→i+1, fora do intervalo segura a ponta, easing ausente = "suave"
+// (inOutCubic) e nome desconhecido também. Se uma das duas contas mudar
+// sozinha, o preview mostra um movimento e o arquivo sai com outro.
+const KlipeBrollAnim = (() => {
+  const inOut = f => t => (t < 0.5 ? f(2 * t) / 2 : 1 - f(2 - 2 * t) / 2);
+  const out = f => t => 1 - f(1 - t);
+  const QUAD = t => t * t, CUBIC = t => t ** 3, QUART = t => t ** 4, QUINT = t => t ** 5;
+  const EXPO = t => (t <= 0 ? 0 : 2 ** (10 * t - 10));
+  const SINE = t => 1 - Math.cos(t * Math.PI / 2);
+  const CIRC = t => 1 - Math.sqrt(Math.max(0, 1 - t * t));
+  const BACK = t => 2.70158 * t ** 3 - 1.70158 * t * t;
+  const outBounce = t => {
+    const n = 7.5625, d = 2.75;
+    if (t < 1 / d) return n * t * t;
+    if (t < 2 / d) { t -= 1.5 / d; return n * t * t + 0.75; }
+    if (t < 2.5 / d) { t -= 2.25 / d; return n * t * t + 0.9375; }
+    t -= 2.625 / d; return n * t * t + 0.984375;
+  };
+  const outElastic = t => (t <= 0 || t >= 1) ? t
+    : 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+  const EASINGS = {
+    linear: t => t,
+    inQuad: QUAD, outQuad: out(QUAD), inOutQuad: inOut(QUAD),
+    inCubic: CUBIC, outCubic: out(CUBIC), inOutCubic: inOut(CUBIC),
+    inQuart: QUART, outQuart: out(QUART), inOutQuart: inOut(QUART),
+    inQuint: QUINT, outQuint: out(QUINT), inOutQuint: inOut(QUINT),
+    inExpo: EXPO, outExpo: out(EXPO), inOutExpo: inOut(EXPO),
+    inSine: SINE, outSine: out(SINE), inOutSine: inOut(SINE),
+    inCirc: CIRC, outCirc: out(CIRC), inOutCirc: inOut(CIRC),
+    inBack: BACK, outBack: out(BACK), inOutBack: inOut(BACK),
+    outElastic, outBounce, inBounce: out(outBounce),
+  };
+  EASINGS.suave = EASINGS.inOutCubic;
+  EASINGS.entra = EASINGS.inCubic;
+  EASINGS.sai = EASINGS.outCubic;
+  // bezier [x1,y1,x2,y2] do CSS: Newton em x, oito passos, igual ao motor
+  function bezier(x1, y1, x2, y2) {
+    const cur = (a1, a2, t) => (((1 - 3 * a2 + 3 * a1) * t + (3 * a2 - 6 * a1)) * t + 3 * a1) * t;
+    const slope = (a1, a2, t) => 3 * (1 - 3 * a2 + 3 * a1) * t * t + 2 * (3 * a2 - 6 * a1) * t + 3 * a1;
+    return x => {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 8; i++) {
+        const s = slope(x1, x2, t);
+        if (Math.abs(s) < 1e-6) break;
+        t = Math.min(1, Math.max(0, t - (cur(x1, x2, t) - x) / s));
+      }
+      return cur(y1, y2, t);
+    };
+  }
+  function easing(nome) {
+    if (Array.isArray(nome) && nome.length === 4 && nome.every(v => Number.isFinite(Number(v))))
+      return bezier(...nome.map(Number));
+    return EASINGS[nome] || EASINGS.suave;
+  }
+  const PROPS = ['posX', 'posY', 'scale'];
+  /** Keyframes válidos, em ordem de tempo; null se não sobrar nenhum. */
+  function limpar(ks) {
+    if (!Array.isArray(ks)) return null;
+    const ok = ks.filter(k => Array.isArray(k) && k.length >= 2
+      && Number.isFinite(Number(k[0])) && Number.isFinite(Number(k[1])))
+      .map(k => (k.length > 2 && k[2] != null ? [Number(k[0]), Number(k[1]), k[2]] : [Number(k[0]), Number(k[1])]))
+      .sort((a, b) => a[0] - b[0]);
+    return ok.length ? ok : null;
+  }
+  function valor(ks, t, fallback) {
+    ks = limpar(ks);
+    if (!ks) return fallback;
+    if (ks.length === 1 || t <= ks[0][0]) return ks[0][1];
+    const ult = ks[ks.length - 1];
+    if (t >= ult[0]) return ult[1];
+    for (let i = 0; i < ks.length - 1; i++) {
+      const [t0, v0] = ks[i], [t1, v1] = ks[i + 1];
+      if (t0 <= t && t <= t1) {
+        if (t1 <= t0) return v1;
+        return v0 + (v1 - v0) * easing(ks[i][2])((t - t0) / (t1 - t0));
+      }
+    }
+    return ult[1];
+  }
+  const num = (v, d) => (Number.isFinite(Number(v)) && v != null ? Number(v) : d);
+  /** posX/posY/scale do b-roll no instante `rel` (segundos desde o início do clipe). */
+  function pose(b, rel) {
+    const kf = (b && b.keyframes) || {};
+    return {
+      posX: valor(kf.posX, rel, num(b.posX, 0)),
+      posY: valor(kf.posY, rel, num(b.posY, 0)),
+      scale: Math.max(0.01, valor(kf.scale, rel, num(b.scale, 1) || 1)),
+    };
+  }
+  /** Máscara como o shader quer: [modo (0 nada, 1 some embaixo, 2 some em cima), de, até]. */
+  function mascara(b) {
+    const m = b && b.mask;
+    if (!m || (m.edge !== 'bottom' && m.edge !== 'top')) return [0, 0, 1];
+    const c = v => Math.max(0, Math.min(1, num(v, 0)));
+    let de = c(m.from), ate = c(m.to);
+    if (de > ate) [de, ate] = [ate, de];
+    if (ate - de < 0.001) ate = Math.min(1, de + 0.001), de = ate - 0.001;
+    return [m.edge === 'top' ? 2 : 1, de, ate];
+  }
+  function animado(b) {
+    const kf = (b && b.keyframes) || {};
+    return PROPS.some(p => limpar(kf[p])) || mascara(b)[0] > 0;
+  }
+  return { EASINGS, easing, limpar, valor, pose, mascara, animado, PROPS };
+})();
+if (typeof window !== 'undefined') window.KlipeBrollAnim = KlipeBrollAnim;
+if (typeof module !== 'undefined' && module.exports) module.exports = { KlipeBrollAnim };
+
+const VS_FONTE = `attribute vec2 p; varying vec2 uv; varying vec2 lv;
   uniform float zoom; uniform vec2 desloc; uniform float escala;
   uniform float rot; uniform vec2 dim; uniform vec2 uvOff;
   uniform float usarMatrizVideo; uniform mat3 matrizVideo;
   void main(){
     vec2 t = p / zoom;
     uv = vec2((t.x+1.0)/2.0, 1.0-(t.y+1.0)/2.0) + uvOff;
+    // posição dentro da CAMADA (0,0 = canto de cima à esquerda), sem zoom:
+    // o degradê do b-roll anda junto com ele
+    lv = vec2((p.x+1.0)/2.0, (1.0-p.y)/2.0);
     vec2 px = p * escala * dim;
     float c = cos(rot), s = sin(rot);
     vec2 pr = vec2(c*px.x + s*px.y, -s*px.x + c*px.y);
@@ -90,6 +207,10 @@ const VS_FONTE = `attribute vec2 p; varying vec2 uv;
 // duas amostragens: opaco (vídeo normal) e lado-a-lado (título com alpha)
 const FS_FONTE = `precision mediump float;
   varying vec2 uv;
+  varying vec2 lv;
+  // degradê do b-roll: x = 0 nada, 1 some embaixo, 2 some em cima;
+  // y..z = faixa da transição em fração da altura da camada (smoothstep)
+  uniform vec3 mascara;
   uniform sampler2D tex;
   uniform float temAlphaLateral;   // 1 = metade esquerda cor, direita alpha
   uniform float opacidade;
@@ -143,6 +264,10 @@ const FS_FONTE = `precision mediump float;
       // filterIntensity do painel. Sem isso o slider nao fazia nada: o
       // preset entrava sempre inteiro ou nao entrava.
       cor = mix(org, cor, forca);
+    }
+    if (mascara.x > 0.5) {
+      float k = smoothstep(mascara.y, mascara.z, lv.y);
+      a *= mascara.x < 1.5 ? 1.0 - k : k;
     }
     gl_FragColor = vec4(cor, a * opacidade);
   }`;
@@ -203,6 +328,7 @@ class KlipePlayer {
     this.prog = prog;
     this.uAlpha = gl.getUniformLocation(prog, 'temAlphaLateral');
     this.uOpac = gl.getUniformLocation(prog, 'opacidade');
+    this.uMasc = gl.getUniformLocation(prog, 'mascara');
     this.uCC = gl.getUniformLocation(prog, 'cc');
     this.uCC2 = gl.getUniformLocation(prog, 'cc2');
     this.uZoom = gl.getUniformLocation(prog, 'zoom');
@@ -272,7 +398,8 @@ class KlipePlayer {
   /** Desenha uma fonte de vídeo/imagem cobrindo o quadro inteiro. */
   _camada(chave, fonte, { alphaLateral = false, opacidade = 1, recorte = null,
                           corrigirCor = false,
-                          posX = 0, posY = 0, escala = 1, rotacao = 0, matrizVideo = null } = {}) {
+                          posX = 0, posY = 0, escala = 1, rotacao = 0, matrizVideo = null,
+                          mascara = null } = {}) {
     if (!fonte || !fonte.videoWidth && !fonte.width) return;
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this._textura(chave));
@@ -311,6 +438,7 @@ class KlipePlayer {
 
     gl.uniform1f(this.uAlpha, alphaLateral ? 1 : 0);
     gl.uniform1f(this.uOpac, opacidade);
+    gl.uniform3fv(this.uMasc, mascara || [0, 0, 1]);
     const _c = this._ccAtual();
     gl.uniform4fv(this.uCC, corrigirCor ? _c.a : [0, 0, 0, 0]);
     gl.uniform4fv(this.uCC2, corrigirCor ? _c.b : [0, 0, 0, 0]);
@@ -466,7 +594,32 @@ class KlipePlayer {
                     'offsetX1', 'offsetY1', 'offsetX2', 'offsetY2',
                     'offsetX3', 'offsetY3'];
     const dur = Math.round(((t.endSec ?? 0) - (t.startSec ?? 0)) * 100) / 100;
-    return JSON.stringify([campos.map(k => t[k] ?? null), dur]);
+    // `opcoes` muda o desenho (o tipo e os textos de um efeito, o enquadramento
+    // do cameraFollow). E o `efeito` desenha o PROPRIO video do trecho: mover o
+    // item muda o que ele mostra, entao o inicio entra na chave so pra ele.
+    const extra = [t.opcoes ?? null, t.style === 'efeito' ? Math.round((t.startSec ?? 0) * 1000) : null,
+                   t.style === 'efeito' ? this._recortesPerto(t) : null];
+    return JSON.stringify([campos.map(k => t[k] ?? null), dur, extra]);
+  }
+
+  // O efeito precisa do segundo real do video; o bake zera o inicio de todo
+  // titulo, entao ele vai junto em opcoes._inicio (o servidor tira dali).
+  _comInicio(neutro, t) {
+    if (t.style === 'efeito') {
+      neutro.opcoes = { ...(t.opcoes || {}), _inicio: t.startSec ?? 0 };
+      // recortes da pessoa do ESTADO (o servidor so le o config salvo)
+      if (Array.isArray(this.cfg.efeitoMascaras)) neutro.opcoes._mascaras = this.cfg.efeitoMascaras;
+    }
+    return neutro;
+  }
+
+  // Recortes da pessoa que encostam no item (com folga): entram na chave do
+  // efeito pra um recorte novo ou retocado re-assar so quem ele toca.
+  _recortesPerto(t) {
+    const a = (t.startSec ?? 0) - 3, b = (t.endSec ?? 0) + 3;
+    return (this.cfg.efeitoMascaras || [])
+      .filter(m => m && m.endSec > a && m.startSec < b)
+      .map(m => [m.src, m.startSec, m.endSec]);
   }
 
   _pedirTitulo(t) {
@@ -474,7 +627,7 @@ class KlipePlayer {
     let e = this._titulos.get(chave);
     if (e && (!e.erro || Date.now() < e.retryAt)) return e;
     const attempt = (e?.attempt || 0) + 1;
-    e = { pronto: false, erro: null, video: null, attempt };
+    e = { pronto: false, erro: null, video: null, attempt, inicio: t.startSec };
     this._titulos.set(chave, e);
     const falhar = (mensagem) => {
       e.erro = mensagem;
@@ -496,6 +649,7 @@ class KlipePlayer {
     const neutro = { ...t };
     delete neutro.posX; delete neutro.posY; delete neutro.scale;
     delete neutro.rotation; delete neutro.opacity;
+    this._comInicio(neutro, t);
     this._naFila(() => fetch('/api/preview/clip', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: neutro, width: this.w, height: this.h,
@@ -559,6 +713,7 @@ class KlipePlayer {
     const neutro = { ...t, startSec: 0, endSec: t.endSec - t.startSec };
     delete neutro.posX; delete neutro.posY; delete neutro.scale;
     delete neutro.rotation; delete neutro.opacity;
+    this._comInicio(neutro, t);
     // A paused preview asks MotionCore for the exact frame, without relying
     // on a detached MP4 decoder completing a seek in Chromium.
     fetch('/api/preview/frame', {
@@ -705,9 +860,22 @@ class KlipePlayer {
 
   _pedirBroll(b) {
     const id = b.id || b.src;
+    const src = '/' + String(b.src).replace(/^\/+/, '');
     let v = this._brolls.get(id);
+    // O cache é por id. Trocar o arquivo de um clipe mantém o id, e o
+    // <video> guardado continuava tocando o arquivo antigo até um F5. Um
+    // elemento novo (em vez de trocar o src deste) também refaz o aquecimento
+    // do decoder e a decisão de pendurar no DOM, que dependem do clipe.
+    if (v && v._klipeSrc !== src) {
+      try { v.pause(); } catch {}
+      v.src = '';
+      if (v.remove) v.remove();
+      this._brolls.delete(id);
+      v = null;
+    }
     if (!v) {
-      v = this._novoVideo('/' + String(b.src).replace(/^\/+/, ''));
+      v = this._novoVideo(src);
+      v._klipeSrc = src;
       if (b.alpha && b.foreground && document.body) {
         v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.001;pointer-events:none;z-index:0';
         document.body.appendChild(v);
@@ -987,11 +1155,15 @@ class KlipePlayer {
       // `alpha` = clipe assado no formato lado-a-lado (cor | alpha), o mesmo
       // que os titulos usam. E o que permite CAMADA DE EFEITO sobre o video
       // principal em vez de efeito FUNDIDO nele: a base continua trocavel.
+      // keyframes de posição/escala e degradê: a pose sai do instante dentro
+      // do CLIPE, a mesma conta que o render usa para assar o b-roll
+      const pose = KlipeBrollAnim.pose(b, rel);
       this._camada('b' + (b.id || b.src), v,
                    { opacidade: Math.max(0, Math.min(1, op)),
                      alphaLateral: !!b.alpha,
-                     posX: b.posX || 0, posY: b.posY || 0,
-                     escala: b.scale || 1 });
+                     posX: pose.posX, posY: pose.posY,
+                     escala: pose.scale,
+                     mascara: KlipeBrollAnim.mascara(b) });
     }
 
     };
@@ -1012,7 +1184,9 @@ class KlipePlayer {
         // o clipe novo ainda esta assando — desenha o ultimo bom deste
         // titulo em vez de sumir com ele da tela
         const velho = this._tituloPronto.get(tt.id ?? tt.startSec);
-        if (velho && velho.pronto && velho.video) e = velho;
+        // (efeito movido nao: o clipe velho mostra outro trecho do video)
+        if (velho && velho.pronto && velho.video &&
+            (tt.style !== 'efeito' || velho.inicio === tt.startSec)) e = velho;
       }
       if (!quadro?.bitmap && (!e.pronto || !e.video)) continue;
       if (!quadro?.bitmap) this._sincronizar(e.video, t - tt.startSec);
@@ -1046,6 +1220,21 @@ class KlipePlayer {
   }
 
   // ── transporte ───────────────────────────────────────────────────────
+  /**
+   * Em que segundo do vídeo principal o tempo `t` da composição é buscado.
+   * Buscar exatamente no começo de um range/keyframe pode deixar alguns
+   * Chromium em readyState=1 mesmo com o intervalo já no buffer; um quadro
+   * para dentro evita a borda sem deslocar o tempo lógico da composição.
+   * Com recorte de pessoa na tela, o quadro tem que ser o exato.
+   */
+  _alvoVideo(t) {
+    const recorte = (this.cfg.brolls || []).some(b => b.alpha && b.foreground && t >= b.startSec && t < b.endSec);
+    const alvo = t > 0 && !recorte
+      ? Math.min(t + 1 / Math.max(1, this.cfg.fps || 30), this.duracao)
+      : t;
+    return { alvo, recorte };
+  }
+
   seek(sec) {
     this.t = Math.max(0, Math.min(sec, this.duracao || sec));
     // Seek pausado precisa pintar direto. requestAnimationFrame pode ficar
@@ -1066,13 +1255,7 @@ class KlipePlayer {
     // quadro que ainda estava apresentado antes da busca.
     if (this.video && Math.abs(this.video.currentTime - this.t) > 0.03) {
       const v = this.video;
-      // Buscar exatamente no começo de um range/keyframe pode deixar alguns
-      // Chromium em readyState=1 mesmo com o intervalo já no buffer. Um frame
-      // para dentro evita a borda sem deslocar o tempo lógico da composição.
-      const hasCutout = (this.cfg.brolls || []).some(b => b.alpha && b.foreground && this.t >= b.startSec && this.t < b.endSec);
-      const alvoVideo = this.t > 0 && !hasCutout
-        ? Math.min(this.t + 1 / Math.max(1, this.cfg.fps || 30), this.duracao)
-        : this.t;
+      const { alvo: alvoVideo } = this._alvoVideo(this.t);
       if (!this.tocando) {
         v.addEventListener('seeked', () => {
           pintarSeek();
@@ -1086,15 +1269,30 @@ class KlipePlayer {
       // Vídeo destacado do DOM pode não concluir o seek enquanto permanece
       // pausado. Acordar só dentro de `seeked` criava um ciclo: o evento
       // esperava a decodificação, e a decodificação esperava o evento.
-      if (!this.tocando) this._cutucar(v, alvoVideo).finally(() => {
-        // Decoder warm-up briefly plays the source. Restore the exact frame
-        // afterwards so the paused source cannot lead its person cutout.
-        if (hasCutout && !this.tocando && this.t === alvoVideo && Math.abs(v.currentTime-alvoVideo) > 0.001) {
-          v.addEventListener('seeked', pintarSeek, {once:true});
-          try { v.currentTime = alvoVideo; } catch {}
-        }
-        pintarSeek();
-      });
+      if (!this.tocando) {
+        v._klipeAquecendo = (v._klipeAquecendo || 0) + 1;
+        this._cutucar(v, alvoVideo).finally(() => {
+          v._klipeAquecendo -= 1;
+          // O aquecimento TOCA a fonte. Com a aba visível o rVFC solta o
+          // pause um quadro depois; escondida, ele não dispara e o vídeo corre
+          // até o teto de 2 s: o canvas mostrava a fala adiantada e os títulos
+          // no tempo certo. O último aquecimento em curso devolve o vídeo ao
+          // quadro do tempo ATUAL (outro seek pode ter chegado no meio, sem
+          // aquecer de novo por cair perto do vídeo andando). Tocando, o
+          // relógio é o próprio vídeo e não há o que devolver.
+          if (!v._klipeAquecendo && !this.tocando) {
+            const { alvo, recorte } = this._alvoVideo(this.t);
+            // com recorte de pessoa a volta é exata: a fonte adiantada vira
+            // uma segunda cara atrás do recorte
+            const folga = recorte ? 0.001 : 1.5 / Math.max(1, this.cfg.fps || 30);
+            if (Math.abs(v.currentTime - alvo) > folga) {
+              v.addEventListener('seeked', pintarSeek, {once:true});
+              try { v.currentTime = alvo; } catch {}
+            }
+          }
+          pintarSeek();
+        });
+      }
       // Em certos builds do Chromium o quadro novo fica disponível para
       // texImage2D sem `seeked` nem rVFC. Redesenhos baratos e limitados
       // cobrem esse caminho sem manter um laço permanente.

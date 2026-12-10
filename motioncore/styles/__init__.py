@@ -1,5 +1,5 @@
 """Registro de estilos portados pro MotionCore."""
-from . import camera_follow, cena, livre, slide_reveal, stacked_reveal
+from . import camera_follow, cena, efeito, livre, slide_reveal, stacked_reveal
 from ._common import TitleCtx
 from .basicos import ESTILOS as _BASICOS
 from .motions import ESTILOS as _MOTIONS
@@ -17,6 +17,9 @@ STYLES = {
     "cena": cena,
     "slideReveal": slide_reveal,
     "cameraFollow": camera_follow,
+    # efeito de video (zoom digital, tela verde, adesivo...): desenha o proprio
+    # quadro do video do projeto, que o preview e o render injetam em opcoes._fonte
+    "efeito": efeito,
     **_BASICOS,
     **_RESTANTES,
     **_MOTIONS,

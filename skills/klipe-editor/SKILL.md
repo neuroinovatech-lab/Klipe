@@ -55,6 +55,19 @@ Use `style: "cena"` with a validated `cena` object. Prefer native DSL
 primitives, including animated `numero`, before introducing a hardcoded style.
 Never invent a field: run `motioncore.cena.validar()` and fix every error.
 
+## Video Effects And Person Cutout
+
+`style: "efeito"` items draw on the footage itself: behind or around the
+person, background swap, virtual camera, silhouette. They need Klipe's
+MediaPipe person cutout, made headless by
+`skills/klipe-editor/scripts/recorte_pessoa.py`. The effect types already in
+the catalog came from one client's reel: they are capabilities, not a menu, and
+their defaults are placeholders. Decide from the content; write texts for this
+video; build a new type when the idea needs one. Read
+[references/efeitos.md](references/efeitos.md) before adding effects, creating a
+type, or fixing a cutout error the user points at ("background showing at
+2.1 s"): it has the cutout, retouch, frame-check, and new-type workflows.
+
 ## Project Integrity
 
 - A project is isolated by slug. Never write one project's config or media into

@@ -72,6 +72,26 @@ def face_analysis(req):
     return {'faces': result, 'sampleStep': step}
 
 
+def drop_islands(alpha, cv2, np, keep_ratio=.12):
+    """Keep the person (largest blob) and any blob at least `keep_ratio` of it
+    (a raised hand); clear the rest together with its soft rim."""
+    solid = (alpha > .5).astype(np.uint8)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=8)
+    if n <= 2:
+        return alpha
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    keep = np.zeros(n, bool)
+    keep[1:] = areas >= keep_ratio * areas.max()
+    kept = keep[labels] & (labels > 0)
+    drop = (~keep[labels]) & (labels > 0)
+    if not drop.any():
+        return alpha
+    rim = cv2.dilate(drop.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    out = alpha.copy()
+    out[rim & ~kept] = 0
+    return out
+
+
 def segment_person(req):
     import cv2
     import mediapipe as mp
@@ -86,6 +106,10 @@ def segment_person(req):
     w, h = dimensions(req['config'], 1280)
     strength = float(req.get('strength', 0)) / 100
     feather = float(req.get('feather', .6))
+    # Optional: drop loose blobs of background the model took as person (a
+    # tuft above the head, a patch of wall). Off by default: "Remover fundo"
+    # keeps its exact behavior; the effects' cutout script turns it on.
+    islands = bool(req.get('islands', False))
     if not math.isfinite(strength) or not 0 <= strength <= 1 or not math.isfinite(feather) or not 0 <= feather <= 4:
         raise ValueError('Ajustes de mascara invalidos.')
     target = Path(req['output'])
@@ -111,6 +135,8 @@ def segment_person(req):
                     alpha = np.clip(1-masks[0].numpy_view(), 0, 1)
                     alpha = cv2.resize(alpha, (w,h), interpolation=cv2.INTER_LINEAR)
                     alpha = np.clip((alpha - .292*strength) / (1-.632*strength), 0, 1)
+                    if islands:
+                        alpha = drop_islands(alpha, cv2, np)
                     if feather > 0:
                         alpha = cv2.GaussianBlur(alpha, (0,0), feather)
                     mask = np.repeat((alpha[...,None]*255).astype(np.uint8),3,axis=2)

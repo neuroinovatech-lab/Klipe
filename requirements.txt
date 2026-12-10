@@ -44,9 +44,8 @@ pillow==12.2.0
 # ── NÃO entra aqui, de propósito ─────────────────────────────────────────
 # torch, TTS, openvoice, librosa: são do pipeline de voz, que é outro
 # projeto. Misturar foi o que fez o ambiente do Klipe pesar gigabytes à toa.
-# diffusers/transformers: são do gerador de SFX, que mora em
-# ferramentas/gerador_sfx/ e pede ambiente próprio (ele exige transformers
-# >= 4.49, incompatível com o que o pipeline de voz usa).
+# Música e narração de Áudio → Criar também não: cada uma tem o seu ambiente,
+# montado por tools/setup_musica.py e tools/setup_voz.py (ver docs/SOM-E-VOZ.md).
 
 # glfw abre uma janela OCULTA so pra existir um contexto de OpenGL — e ele que
 # deixa o Skia rasterizar na placa. Medido: 391 s -> 15 s no video de marca.

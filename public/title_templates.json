@@ -330,7 +330,7 @@
     "intencao": "marca a frase como quem grifa",
     "cena": {
       "_": "Grifo. Caixa de destaque revela atras do titulo, tipo marcador. Texto vem de @titulo (a caixa Texto do painel); cor/fonte sao os ajustes do template.",
-      "duracao": 2.0,
+      "duracao": 2,
       "params": {
         "titulo": "A IDEIA CERTA",
         "linha1": "A IDEIA CERTA",
@@ -746,6 +746,632 @@
               1
             ]
           ]
+        }
+      ]
+    }
+  },
+  {
+    "nome": "Legenda bicolor",
+    "style": "cena",
+    "categoria": "Serifa laranja",
+    "amostra": "A escola foi\npensada para",
+    "color": "#E19E18",
+    "intencao": "legenda em duas linhas: a de cima conduz, a de baixo é a que fica",
+    "cena": {
+      "_": "Legenda bicolor (estilo serifa-laranja). Texto em duas linhas: @linha1 = cima, Gilroy 800 branca, sobe 22 px; @linha2 = baixo, Playfair itálica laranja, nasce borrada e entra em foco em 0,30 s subindo 12 px, 0,40 s depois. Some de uma vez no fim do clipe.",
+      "duracao": 1.6,
+      "params": {
+        "titulo": "A escola foi\npensada para",
+        "linha1": "A escola foi",
+        "linha2": "pensada para",
+        "cor": "#E19E18"
+      },
+      "camadas": [
+        {
+          "tipo": "texto",
+          "texto": "@linha1",
+          "fonte": "Gilroy",
+          "peso": 800,
+          "cor": "#FFFFFF",
+          "tamanho": 59.52,
+          "espacamento": 2.27,
+          "sombra": [
+            {
+              "x": 0,
+              "y": 3,
+              "blur": 8,
+              "cor": "rgba(0,0,0,0.55)"
+            }
+          ],
+          "largura_max": "90%",
+          "y": [
+            [
+              0,
+              -295,
+              "outCubic"
+            ],
+            [
+              0.1,
+              -273
+            ]
+          ],
+          "opacidade": [
+            [
+              0,
+              0,
+              "linear"
+            ],
+            [
+              0.07,
+              1
+            ]
+          ]
+        },
+        {
+          "tipo": "texto",
+          "texto": "@linha2",
+          "fonte": "PlayfairDisplay",
+          "peso": 700,
+          "italico": true,
+          "tamanho": 92.61,
+          "espacamento": -0.9,
+          "largura_max": "92%",
+          "y": [
+            [
+              0.4,
+              -334,
+              "outCubic"
+            ],
+            [
+              0.7,
+              -322
+            ]
+          ],
+          "cor": "rgba(0,0,0,0)",
+          "sombra": [
+            {
+              "x": 0,
+              "y": 0,
+              "blur": 18,
+              "cor": "@cor"
+            }
+          ],
+          "opacidade": [
+            [
+              0.4,
+              0,
+              "linear"
+            ],
+            [
+              0.505,
+              0.85,
+              "linear"
+            ],
+            [
+              0.7,
+              0
+            ]
+          ]
+        },
+        {
+          "tipo": "texto",
+          "texto": "@linha2",
+          "fonte": "PlayfairDisplay",
+          "peso": 700,
+          "italico": true,
+          "tamanho": 92.61,
+          "espacamento": -0.9,
+          "largura_max": "92%",
+          "y": [
+            [
+              0.4,
+              -334,
+              "outCubic"
+            ],
+            [
+              0.7,
+              -322
+            ]
+          ],
+          "cor": "@cor",
+          "sombra": [
+            {
+              "x": 0,
+              "y": 0,
+              "blur": 22,
+              "cor": "rgba(235,135,10,0.45)"
+            },
+            {
+              "x": 0,
+              "y": 5,
+              "blur": 10,
+              "cor": "rgba(0,0,0,0.45)"
+            }
+          ],
+          "opacidade": [
+            [
+              0.47500000000000003,
+              0,
+              "linear"
+            ],
+            [
+              0.7,
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "nome": "Destaque laranja",
+    "style": "cena",
+    "categoria": "Serifa laranja",
+    "amostra": "A média não\nexiste",
+    "color": "#E19E18",
+    "intencao": "a palavra que importa, grande, no lugar da linha de baixo",
+    "cena": {
+      "_": "Destaque laranja (estilo serifa-laranja). @linha1 = linha de cima igual à da legenda; @linha2 = a palavra grande, Playfair itálica laranja 235 px com brilho forte, entra em foco rápido (0,13 s) 0,35 s depois. Use uma palavra só na segunda linha.",
+      "duracao": 1.8,
+      "params": {
+        "titulo": "A média não\nexiste",
+        "linha1": "A média não",
+        "linha2": "existe",
+        "cor": "#E19E18"
+      },
+      "camadas": [
+        {
+          "tipo": "texto",
+          "texto": "@linha2",
+          "fonte": "PlayfairDisplay",
+          "peso": 700,
+          "italico": true,
+          "tamanho": 234.64,
+          "espacamento": -0.6,
+          "largura_max": "92%",
+          "y": -333,
+          "cor": "rgba(0,0,0,0)",
+          "sombra": [
+            {
+              "x": 0,
+              "y": 0,
+              "blur": 30,
+              "cor": "@cor"
+            }
+          ],
+          "opacidade": [
+            [
+              0.35,
+              0,
+              "linear"
+            ],
+            [
+              0.39549999999999996,
+              0.85,
+              "linear"
+            ],
+            [
+              0.48,
+              0
+            ]
+          ]
+        },
+        {
+          "tipo": "texto",
+          "texto": "@linha2",
+          "fonte": "PlayfairDisplay",
+          "peso": 700,
+          "italico": true,
+          "tamanho": 234.64,
+          "espacamento": -0.6,
+          "largura_max": "92%",
+          "y": -333,
+          "cor": "@cor",
+          "sombra": [
+            {
+              "x": 0,
+              "y": 0,
+              "blur": 34,
+              "cor": "rgba(240,140,0,0.70)"
+            },
+            {
+              "x": 0,
+              "y": 8,
+              "blur": 16,
+              "cor": "rgba(0,0,0,0.45)"
+            }
+          ],
+          "opacidade": [
+            [
+              0.38249999999999995,
+              0,
+              "linear"
+            ],
+            [
+              0.48,
+              1
+            ]
+          ]
+        },
+        {
+          "tipo": "texto",
+          "texto": "@linha1",
+          "fonte": "Gilroy",
+          "peso": 800,
+          "cor": "#FFFFFF",
+          "tamanho": 59.52,
+          "espacamento": 2.27,
+          "sombra": [
+            {
+              "x": 0,
+              "y": 3,
+              "blur": 8,
+              "cor": "rgba(0,0,0,0.55)"
+            }
+          ],
+          "largura_max": "90%",
+          "y": [
+            [
+              0,
+              -295,
+              "outCubic"
+            ],
+            [
+              0.1,
+              -273
+            ]
+          ],
+          "opacidade": [
+            [
+              0,
+              0,
+              "linear"
+            ],
+            [
+              0.07,
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "nome": "Flash de luz laranja",
+    "style": "cena",
+    "categoria": "Serifa laranja",
+    "amostra": "",
+    "intencao": "troca de lugar: o corte acontece escondido no pico da luz",
+    "cena": {
+      "_": "Flash de luz laranja (estilo serifa-laranja). 0,36 s: nasce no canto de baixo à esquerda, o quadro inteiro fica laranja e uma faixa creme assenta à direita. Ponha o clipe começando 0,18 s antes do corte, numa trilha ABAIXO da legenda. Feito para 9:16.",
+      "duracao": 0.36,
+      "params": {},
+      "camadas": [
+        {
+          "tipo": "retangulo",
+          "larg": "100%",
+          "alt": "100%",
+          "cor": {
+            "tipo": "linear",
+            "de": [
+              -540,
+              0
+            ],
+            "para": [
+              -220,
+              0
+            ],
+            "cores": [
+              "rgba(225,105,20,0.15)",
+              "rgba(235,120,30,1)"
+            ]
+          },
+          "opacidade": [
+            [
+              0,
+              0,
+              "linear"
+            ],
+            [
+              0.044,
+              0.1,
+              "linear"
+            ],
+            [
+              0.089,
+              0.25,
+              "linear"
+            ],
+            [
+              0.133,
+              0.55,
+              "linear"
+            ],
+            [
+              0.177,
+              0.88,
+              "linear"
+            ],
+            [
+              0.222,
+              0.88,
+              "linear"
+            ],
+            [
+              0.266,
+              0.86,
+              "linear"
+            ],
+            [
+              0.311,
+              0.8,
+              "linear"
+            ],
+            [
+              0.355,
+              0.74,
+              "linear"
+            ]
+          ],
+          "inicio": 0,
+          "fim": 0.355
+        },
+        {
+          "tipo": "elipse",
+          "raio": 500,
+          "cor": {
+            "tipo": "radial",
+            "raio": 500,
+            "paradas": [
+              0,
+              0.35,
+              0.68,
+              1
+            ],
+            "cores": [
+              "rgba(255,250,238,1)",
+              "rgba(255,226,170,0.96)",
+              "rgba(250,150,50,0.6)",
+              "rgba(240,110,20,0)"
+            ]
+          },
+          "x": [
+            [
+              0,
+              -475.2,
+              "linear"
+            ],
+            [
+              0.044,
+              -432,
+              "linear"
+            ],
+            [
+              0.089,
+              -388.8,
+              "linear"
+            ],
+            [
+              0.133,
+              -270,
+              "linear"
+            ],
+            [
+              0.177,
+              172.8,
+              "linear"
+            ],
+            [
+              0.222,
+              302.4,
+              "linear"
+            ],
+            [
+              0.266,
+              334.8,
+              "linear"
+            ],
+            [
+              0.311,
+              367.2,
+              "linear"
+            ],
+            [
+              0.355,
+              388.8,
+              "linear"
+            ]
+          ],
+          "y": [
+            [
+              0,
+              -921.6,
+              "linear"
+            ],
+            [
+              0.044,
+              -864,
+              "linear"
+            ],
+            [
+              0.089,
+              -768,
+              "linear"
+            ],
+            [
+              0.133,
+              -576,
+              "linear"
+            ],
+            [
+              0.177,
+              96,
+              "linear"
+            ],
+            [
+              0.222,
+              192,
+              "linear"
+            ],
+            [
+              0.266,
+              192,
+              "linear"
+            ],
+            [
+              0.311,
+              192,
+              "linear"
+            ],
+            [
+              0.355,
+              192,
+              "linear"
+            ]
+          ],
+          "escalaX": [
+            [
+              0,
+              0.3,
+              "linear"
+            ],
+            [
+              0.044,
+              0.6,
+              "linear"
+            ],
+            [
+              0.089,
+              0.95,
+              "linear"
+            ],
+            [
+              0.133,
+              1.4,
+              "linear"
+            ],
+            [
+              0.177,
+              1,
+              "linear"
+            ],
+            [
+              0.222,
+              1,
+              "linear"
+            ],
+            [
+              0.266,
+              0.98,
+              "linear"
+            ],
+            [
+              0.311,
+              0.95,
+              "linear"
+            ],
+            [
+              0.355,
+              0.92,
+              "linear"
+            ]
+          ],
+          "escalaY": [
+            [
+              0,
+              0.3,
+              "linear"
+            ],
+            [
+              0.044,
+              0.6,
+              "linear"
+            ],
+            [
+              0.089,
+              0.95,
+              "linear"
+            ],
+            [
+              0.133,
+              1.8,
+              "linear"
+            ],
+            [
+              0.177,
+              4.2,
+              "linear"
+            ],
+            [
+              0.222,
+              4.2,
+              "linear"
+            ],
+            [
+              0.266,
+              4.2,
+              "linear"
+            ],
+            [
+              0.311,
+              4.2,
+              "linear"
+            ],
+            [
+              0.355,
+              4.2,
+              "linear"
+            ]
+          ],
+          "opacidade": [
+            [
+              0,
+              0,
+              "linear"
+            ],
+            [
+              0.044,
+              0.6,
+              "linear"
+            ],
+            [
+              0.089,
+              0.85,
+              "linear"
+            ],
+            [
+              0.133,
+              1,
+              "linear"
+            ],
+            [
+              0.177,
+              1,
+              "linear"
+            ],
+            [
+              0.222,
+              1,
+              "linear"
+            ],
+            [
+              0.266,
+              1,
+              "linear"
+            ],
+            [
+              0.311,
+              0.92,
+              "linear"
+            ],
+            [
+              0.355,
+              0.85,
+              "linear"
+            ]
+          ],
+          "inicio": 0,
+          "fim": 0.355
         }
       ]
     }

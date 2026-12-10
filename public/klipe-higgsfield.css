@@ -1,0 +1,45 @@
+#cena-panel{width:100%;min-width:0;box-sizing:border-box;color:var(--text,#f1f5f9);padding:12px 14px;font:12px system-ui;letter-spacing:0}
+#cena-panel [hidden]{display:none!important}
+#ml-list>#cena-panel{grid-column:1/-1;align-self:start}
+#cena-panel label{display:block;margin:10px 0}
+#cena-panel .cena-check{display:flex;align-items:center;gap:6px;margin:8px 0}
+#cena-panel .cena-dupla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#cena-panel input[type=number],#cena-panel input[type=password],#cena-panel select,#cena-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;background:#0b131c;color:#fff;border:1px solid #536171;padding:7px;border-radius:3px;font:inherit}
+#cena-panel textarea{resize:vertical;line-height:1.45}
+#cena-panel input[type=checkbox]{accent-color:#42bdac;margin:0}
+#cena-panel button{background:#293b4c;color:#fff;border:1px solid #536171;border-radius:4px;padding:8px 10px;cursor:pointer;font:inherit}
+#cena-panel button:disabled{opacity:.4;cursor:default}
+#cena-panel button:focus-visible,#cena-panel input:focus-visible,#cena-panel select:focus-visible,#cena-panel textarea:focus-visible,#cena-panel summary:focus-visible{outline:2px solid #42bdac;outline-offset:1px}
+#cena-panel footer{display:flex;gap:8px;margin:10px 0}
+#cena-panel footer button{flex:1}
+#cena-panel .cena-link{background:none;border:0;padding:0;color:#8de0d2;text-decoration:underline;cursor:pointer}
+#cena-panel .cena-nota{color:#8b9cab;margin:4px 0 8px;line-height:1.45}
+#cena-panel .cena-nota code,#cena-panel .cena-chave code{background:#0b131c;color:#8de0d2;padding:1px 4px;border-radius:3px}
+#cena-panel a{color:#8de0d2}
+#cena-panel .cena-chave{background:#141f2a;border:1px solid #2b3744;border-radius:4px;padding:10px;margin-bottom:12px}
+#cena-panel .cena-chave p{margin:0 0 6px;line-height:1.45}
+#cena-panel #cena-quadro{display:block;max-width:100%;max-height:220px;margin:0 auto;border-radius:4px;background:#000}
+#cena-panel details{margin:10px 0;border:1px solid #2b3744;border-radius:4px;padding:6px 10px}
+#cena-panel summary{cursor:pointer;color:#cfe3ef}
+#cena-panel .cena-preco{background:#13261f;border:1px solid #2f8f82;border-radius:4px;padding:10px;margin:10px 0}
+#cena-panel .cena-preco p{margin:0;line-height:1.5}
+#cena-panel .cena-preco strong{font-size:15px;font-variant-numeric:tabular-nums}
+#cena-panel .cena-gerar,#cena-panel .cena-por{background:#1c675e;border-color:#2f8f82}
+#cena-panel #cena-status{min-height:20px;line-height:1.5;overflow-wrap:anywhere;color:#cfe3ef}
+#cena-panel h4{margin:14px 0 6px;font-size:12px;color:#a9bccb;font-weight:600}
+#cena-panel #cena-lista{list-style:none;margin:0;padding:0}
+#cena-panel #cena-lista li{border-top:1px solid #21262d;padding:8px 0}
+#cena-panel .cena-li-topo{display:flex;justify-content:space-between;gap:8px}
+#cena-panel .cena-li-topo span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cena-panel .cena-li-topo span:last-child{font-variant-numeric:tabular-nums;color:#a9bccb}
+#cena-panel #cena-lista .cena-nota{margin:2px 0 6px}
+#cena-panel .cena-erro{color:#f0a3a3;line-height:1.45;margin:4px 0}
+#cena-panel #cena-lista video{display:block;width:100%;max-height:240px;background:#000;border-radius:4px;margin:6px 0}
+#cena-panel #cena-lista button{width:100%}
+#cena-panel fieldset{border:1px solid #2b3744;border-radius:4px;padding:8px 10px;margin:10px 0}
+#cena-panel legend{color:#cfe3ef;padding:0 4px}
+#cena-panel .cena-fotos{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#cena-panel .cena-fotos li{position:relative;background:#000;border-radius:4px;overflow:hidden}
+#cena-panel .cena-fotos img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover}
+#cena-panel .cena-fotos span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);padding:1px 4px;border-radius:3px;font-size:11px;font-variant-numeric:tabular-nums}
+#cena-panel .cena-fotos button{position:absolute;top:3px;right:3px;width:22px;height:22px;padding:0;line-height:1;border-radius:50%;background:rgba(0,0,0,.75)}

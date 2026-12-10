@@ -1,0 +1,6 @@
+# Opcional, isolado por tools/setup_voz.py em .venv-voz.
+# O torch NAO esta aqui de proposito: ele vem do indice cu128 antes deste
+# arquivo (ver setup_voz.py), senao no Windows chega a versao so-CPU.
+qwen-tts
+soundfile
+huggingface_hub

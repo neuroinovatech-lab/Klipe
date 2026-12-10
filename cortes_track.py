@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
 """TRACK DE CORTE — fluxo em 2 etapas (ideia do user, estilo paginas do DaVinci).
 
-  python cortes_track.py detectar   -> PROPOE cortes em cfg["cutMarks"] (nao corta nada)
-  python cortes_track.py aplicar    -> aplica os cutMarks, remapeia tudo, refaz legendas
+  python cortes_track.py detectar [config]   -> PROPOE cortes em cfg["cutMarks"] (nao corta nada)
+  python cortes_track.py aplicar  [config]   -> aplica os cutMarks, remapeia tudo, refaz legendas
+
+`config` e o edit_config.json do projeto. O servidor passa o da aba que pediu;
+sem ele vale o global antigo (public/edit_config.json). Antes nao havia o
+argumento, e a pagina Cut de um projeto em /p/<slug> lia e gravava o global —
+que e de outro projeto, ou de nenhum.
 
 Por que existe: cortar e remapear de uma vez so nao deixa margem pra revisao, e
 os erros sao sempre de fracao de segundo (a cauda da palavra). Propondo primeiro,
@@ -12,9 +17,13 @@ que nao quer — e so entao manda aplicar.
 import json, math, os, re, subprocess, sys, wave, bisect, shutil, time
 import numpy as np
 
-FF = "C:/ffmpeg/bin/ffmpeg.exe"
-FPS = 30
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe  # noqa: E402
+
+FF = _ffmpeg()
+FFPROBE = _ffprobe()
+FPS = 30
 CFG = os.path.join(ROOT, "public", "edit_config.json")
 
 
@@ -22,6 +31,38 @@ def proj_dir(cfg):
     src = cfg.get("videoSrc", "")
     d = os.path.join(ROOT, "public", os.path.dirname(src))
     return d if os.path.isdir(d) else os.path.join(ROOT, "public")
+
+
+def original_de(video):
+    """Onde fica o original de um video cortado (`x.mp4` -> `x_PRE_CORTES.mp4`).
+
+    Pelo nome sem a extensao: o import local aceita .mov/.mkv, e o
+    `replace(".mp4", ...)` de antes devolvia o PROPRIO arquivo — o backup
+    sobrescrevia o original na primeira aplicacao.
+    """
+    base, ext = os.path.splitext(video)
+    return f"{base}_PRE_CORTES{ext or '.mp4'}"
+
+
+def duracao(arq):
+    r = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration",
+                        "-of", "csv=p=0", arq], capture_output=True, text=True)
+    return round(float(r.stdout.strip()), 3)
+
+
+def gravar_cfg(cfg, cfg_path):
+    """Grava no config pedido e, se o projeto for outro arquivo, nele tambem.
+
+    No caminho antigo (config global) isso mantem o espelho no projeto; no
+    novo os dois caminhos sao o mesmo arquivo e ele e gravado uma vez so.
+    """
+    alvos = {os.path.normcase(os.path.abspath(cfg_path)): cfg_path}
+    proj = os.path.join(proj_dir(cfg), "edit_config.json")
+    if os.path.isdir(os.path.dirname(proj)):
+        alvos.setdefault(os.path.normcase(os.path.abspath(proj)), proj)
+    for p in alvos.values():
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
 
 
 def carregar_audio(video, wav):
@@ -34,35 +75,41 @@ def carregar_audio(video, wav):
     return a, sr
 
 
-def detectar():
-    cfg = json.load(open(CFG, encoding="utf-8"))
-    pd = proj_dir(cfg)
-    video = os.path.join(ROOT, "public", cfg["videoSrc"])
-    bkp = video.replace(".mp4", "_PRE_CORTES.mp4")
-    if os.path.exists(bkp):
-        video = bkp          # marcas sempre no tempo do ORIGINAL
-    wav = os.path.join(pd, "_cortes_audio.wav")
-    a, SR = carregar_audio(video, wav)
-    import subprocess as _sp
-    D0 = round(float(_sp.run(["C:/ffmpeg/bin/ffprobe.exe","-v","error","-show_entries",
-        "format=duration","-of","csv=p=0", video], capture_output=True, text=True).stdout.strip()), 3)
+def whisper(modelo="large-v3"):
+    """O modelo na placa se der; senao na CPU.
 
+    No ambiente `klipe` o CTranslate2 enxerga a placa mas falta o cuBLAS, e o
+    erro so aparece na primeira transcricao — por isso o teste e transcrever um
+    trecho mudo, nao so carregar o modelo.
+    """
+    from faster_whisper import WhisperModel
+    try:
+        m = WhisperModel(modelo, device="cuda", compute_type="float16")
+        list(m.transcribe(np.zeros(16000, dtype=np.float32), language="pt")[0])
+        return m, "cuda"
+    except Exception:
+        return WhisperModel(modelo, device="cpu", compute_type="int8"), "cpu"
+
+
+# mesmas margens validadas em 2026-07-31 (ver feedback_cut_validation_audio)
+GAP_MIN, PAD_POS, PAD_ANTES, DB_CAUDA, DB_ONSET = 0.75, 0.32, 0.20, -28, -24
+
+
+def pausas(words, a, SR, D0, gap_min=GAP_MIN):
+    """Marcas de corte nas pausas entre `words` ([(ini, fim)], tempo do original).
+
+    Corta so o miolo da pausa: PAD_POS depois da palavra (o Whisper encerra a
+    palavra antes da cauda do som) e PAD_ANTES antes da proxima. A borda anda
+    ate o audio estar de fato baixo — e isso que impede comer o fim da palavra.
+    """
     def pk(t0, d):
         i, j = max(0, int(t0 * SR)), min(len(a), int((t0 + d) * SR))
         return -90.0 if j <= i else 20 * math.log10(max(int(a[i:j].max()), 1) / 32768.0)
 
-    from faster_whisper import WhisperModel
-    model = WhisperModel("large-v3", device="cuda", compute_type="float16")
-    segs, _ = model.transcribe(wav, language="pt", word_timestamps=True, vad_filter=True,
-                               vad_parameters={"min_silence_duration_ms": 300}, beam_size=5)
-    words = [(w.start, w.end) for s in segs for w in (s.words or [])]
-
-    # mesmas margens validadas em 2026-07-31 (ver feedback_cut_validation_audio)
-    GAP_MIN, PAD_POS, PAD_ANTES, DB_CAUDA, DB_ONSET = 0.75, 0.32, 0.20, -28, -24
     marcas = []
     for i in range(len(words) - 1):
         gap = words[i + 1][0] - words[i][1]
-        if gap < GAP_MIN:
+        if gap < gap_min:
             continue
         cs, ce = words[i][1] + PAD_POS, words[i + 1][0] - PAD_ANTES
         if ce - cs < 0.20 or cs < 0.5 or ce > D0 - 1.0:
@@ -79,6 +126,19 @@ def detectar():
             ce = words[i + 1][0] - 0.30
             if ce - cs < 0.20:
                 continue
+        # O corte nunca passa por cima de som alto, mesmo sem palavra no lugar:
+        # o Whisper do video inteiro as vezes PULA palavras. No ensaio de
+        # 2026-12-07 ele perdeu "A media" (6,6-7,4 s) e o vao entre "verdade" e
+        # "nao" parecia de 2,1 s; o corte comia as duas palavras. Aqui a marca
+        # so encolhe — nunca corta mais do que a regra acima.
+        t = cs
+        while t < ce:
+            if pk(t, 0.02) > DB_ONSET:
+                ce = t - PAD_ANTES
+                break
+            t += 0.02
+        if ce - cs < 0.20:
+            continue
         cs, ce = round(cs * FPS) / FPS, round(ce * FPS) / FPS
         if ce - cs < 0.20:
             continue
@@ -86,13 +146,30 @@ def detectar():
             continue
         marcas.append({"id": f"cut{len(marcas):03d}", "startSec": round(cs, 3),
                        "endSec": round(ce, 3), "tipo": "pausa", "info": f"{gap:.2f}s"})
+    return marcas
+
+
+def detectar(cfg_path=CFG):
+    cfg = json.load(open(cfg_path, encoding="utf-8"))
+    pd = proj_dir(cfg)
+    video = os.path.join(ROOT, "public", cfg["videoSrc"])
+    bkp = original_de(video)
+    if os.path.exists(bkp):
+        video = bkp          # marcas sempre no tempo do ORIGINAL
+    wav = os.path.join(pd, "_cortes_audio.wav")
+    a, SR = carregar_audio(video, wav)
+    D0 = duracao(video)
+
+    model, _ = whisper()
+    segs, _ = model.transcribe(wav, language="pt", word_timestamps=True, vad_filter=True,
+                               vad_parameters={"min_silence_duration_ms": 300}, beam_size=5)
+    words = [(w.start, w.end) for s in segs for w in (s.words or [])]
+    marcas = pausas(words, a, SR, D0)
 
     cfg["cutMarks"] = marcas
-    for p in (CFG, os.path.join(pd, "edit_config.json")):
-        if os.path.isdir(os.path.dirname(p)):
-            json.dump(cfg, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    gravar_cfg(cfg, cfg_path)
     total = sum(m["endSec"] - m["startSec"] for m in marcas)
-    print(json.dumps({"ok": True, "cutMarks": marcas, "total": round(total, 2)}, ensure_ascii=False))
+    return {"ok": True, "cutMarks": marcas, "total": round(total, 2)}
 
 
 def _mapa(cortes, dur_origem):
@@ -165,7 +242,86 @@ def regerar_splits(cfg, pd):
     return ok
 
 
-def aplicar():
+def tem_audio(arq):
+    r = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a", "-show_entries",
+                        "stream=index", "-of", "csv=p=0", arq], capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
+def codificar(entrada, script, saida, com_audio):
+    """Grava o corte na placa (NVENC) se houver; senao no x264.
+
+    Era so NVENC: em maquina sem NVIDIA o "Aplicar" falhava sempre, com um
+    erro de encoder que ninguem associava ao corte.
+    """
+    mapa = ["-map", "[v]"] + (["-map", "[a]", "-c:a", "aac", "-b:a", "192k"] if com_audio else [])
+    for cod in (["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "19"],
+                ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]):
+        r = subprocess.run([FF, "-y", "-v", "error", "-i", entrada, "-/filter_complex", script,
+                            *mapa, *cod, "-pix_fmt", "yuv420p", "-g", "30",
+                            "-movflags", "+faststart", saida], capture_output=True, text=True)
+        if r.returncode == 0:
+            return None
+    return r.stderr[-400:]
+
+
+def legendas_da_transcricao(pd, keeps):
+    """Legendas refeitas da transcricao (tempo do original) pelo mapa dos trechos mantidos.
+
+    E a mesma conta do "Restaurar do Audio" do editor. Antes o corte zerava as
+    legendas e so as refazia se o projeto tivesse um `_rebuild_captions.py`
+    proprio — nos outros elas simplesmente sumiam.
+    """
+    arq = os.path.join(pd, "transcription.json")
+    if not os.path.exists(arq):
+        return []
+    try:
+        dados = json.load(open(arq, encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    segs = dados if isinstance(dados, list) else (dados.get("segments") or [])
+
+    def o2n(t):
+        acc = 0.0
+        for a, b in keeps:
+            if t < a - 0.001:
+                return None
+            if t <= b + 0.001:
+                return round(acc + (t - a), 3)
+            acc += b - a
+        return None
+
+    caps = []
+    for seg in segs:
+        ws = []
+        for w in seg.get("words") or []:
+            s, e = o2n(float(w["start"])), o2n(float(w["end"]))
+            if s is not None and e is not None and e >= s:
+                ws.append({"start": s, "end": e, "text": str(w.get("text", w.get("word", ""))).strip()})
+        if seg.get("words"):
+            # Pelas palavras que sobraram: um corte no comeco da frase (uma
+            # tentativa refeita, tipicamente) nao pode levar o resto dela junto.
+            # Sem palavra cortada, fica igual ao trecho original.
+            if not ws or ws[-1]["end"] <= ws[0]["start"]:
+                continue
+            inteira = len(ws) == len(seg["words"])
+            ns, ne = o2n(float(seg.get("start", 0))), o2n(float(seg.get("end", 0)))
+            ns = ws[0]["start"] if ns is None or not inteira else ns
+            ne = ws[-1]["end"] if ne is None or not inteira else ne
+            texto = seg.get("text", "") if inteira else " ".join(w["text"] for w in ws)
+        else:
+            ns, ne = o2n(float(seg.get("start", 0))), o2n(float(seg.get("end", 0)))
+            if ns is None or ne is None or ne <= ns:
+                continue
+            texto = seg.get("text", "")
+        cap = {"id": f"cap-{len(caps) + 1:03d}", "startSec": ns, "endSec": ne, "text": texto}
+        if ws:
+            cap["words"] = ws
+        caps.append(cap)
+    return caps
+
+
+def aplicar(cfg_path=CFG):
     """Reconstroi SEMPRE a partir do video ORIGINAL usando os cutMarks atuais.
 
     Isso e o que deixa o fluxo CUT <-> EDIT reversivel: mexer numa marca e
@@ -173,23 +329,19 @@ def aplicar():
     um video ja cortado. Os elementos do config sao levados do tempo CORTADO
     atual -> tempo do ORIGINAL -> tempo do corte NOVO.
     """
-    cfg = json.load(open(CFG, encoding="utf-8"))
+    cfg = json.load(open(cfg_path, encoding="utf-8"))
     pd = proj_dir(cfg)
     marcas = sorted(cfg.get("cutMarks", []), key=lambda m: m["startSec"])
     if not marcas:
-        print(json.dumps({"error": "sem cutMarks"}))
-        return
+        return {"error": "sem cutMarks"}
 
     video = os.path.join(ROOT, "public", cfg["videoSrc"])
-    bkp = video.replace(".mp4", "_PRE_CORTES.mp4")
+    bkp = original_de(video)
     if not os.path.exists(bkp):
         shutil.copy(video, bkp)          # 1a vez: o atual VIRA o original
 
     # duracao real do ORIGINAL (fonte de verdade das marcas)
-    pr = subprocess.run(["C:/ffmpeg/bin/ffprobe.exe", "-v", "error", "-show_entries",
-                         "format=duration", "-of", "csv=p=0", bkp],
-                        capture_output=True, text=True)
-    D_ORIG = round(float(pr.stdout.strip()), 3)
+    D_ORIG = duracao(bkp)
 
     CORTES = [(round(float(m["startSec"]) * FPS) / FPS, round(float(m["endSec"]) * FPS) / FPS)
               for m in marcas]
@@ -210,22 +362,27 @@ def aplicar():
     if pos < D0:
         keeps.append((pos, D0))
 
+    if not keeps:
+        return {"error": "os cortes cobrem o video inteiro"}
+
+    com_audio = tem_audio(bkp)
     fc = []
     for i, (a, b) in enumerate(keeps):
         fc.append(f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS[v{i}];")
-        fc.append(f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS[a{i}];")
-    fc.append("".join(f"[v{i}][a{i}]" for i in range(len(keeps))) +
-              f"concat=n={len(keeps)}:v=1:a=1[v][a]")
+        if com_audio:
+            fc.append(f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS[a{i}];")
+    if com_audio:
+        fc.append("".join(f"[v{i}][a{i}]" for i in range(len(keeps))) +
+                  f"concat=n={len(keeps)}:v=1:a=1[v][a]")
+    else:
+        fc.append("".join(f"[v{i}]" for i in range(len(keeps))) +
+                  f"concat=n={len(keeps)}:v=1:a=0[v]")
     script = os.path.join(pd, "_cortes_fc.txt")
     open(script, "w").write("".join(fc))
     tmp = os.path.join(pd, "_cortes_tmp.mp4")
-    r = subprocess.run([FF, "-y", "-v", "error", "-i", bkp, "-/filter_complex", script,
-                        "-map", "[v]", "-map", "[a]", "-c:v", "h264_nvenc", "-preset", "p5",
-                        "-cq", "19", "-pix_fmt", "yuv420p", "-g", "30",
-                        "-c:a", "aac", "-b:a", "192k", tmp], capture_output=True, text=True)
-    if r.returncode != 0:
-        print(json.dumps({"error": r.stderr[-400:]}))
-        return
+    erro = codificar(bkp, script, tmp, com_audio)
+    if erro:
+        return {"error": erro}
     for _ in range(10):                      # Windows costuma segurar o handle
         try:
             os.remove(video); break
@@ -301,23 +458,29 @@ def aplicar():
     # o registro do que esta baked no video atual — e isso que permite voltar
     # pro CUT, puxar uma borda e reaplicar sem perder fala.
     cfg["appliedCutMarks"] = [{"startSec": a, "endSec": b} for a, b in CORTES]
-    cfg["captions"] = []          # refeitas do audio novo
-    for p in (CFG, os.path.join(pd, "edit_config.json")):
-        if os.path.isdir(os.path.dirname(p)):
-            json.dump(cfg, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    # Mapa original -> cortado. E o que o "Restaurar do Audio" do editor usa
+    # para trazer a transcricao (que fica no tempo do ORIGINAL) para o video
+    # cortado. Sem ele, restaurar depois de cortar punha a legenda fora de
+    # sincronia, tanto mais quanto mais para o fim do video.
+    cfg["keepRanges"] = [[round(a, 3), round(b, 3)] for a, b in keeps]
+    rc = os.path.join(pd, "_rebuild_captions.py")
+    # legendas: um script proprio do projeto, se houver, refaz do audio final;
+    # senao vem da transcricao pelo mapa (antes ficavam vazias)
+    cfg["captions"] = [] if os.path.exists(rc) else legendas_da_transcricao(pd, keeps)
+    gravar_cfg(cfg, cfg_path)
 
     # SPLITS: sao pre-montados com o video principal EMBUTIDO (feather blend).
     # Se nao regerar, cada split continua mostrando o momento ANTIGO do video
     # enquanto a voz vem do novo — imagem e audio deixam de bater no b-roll.
     n_split = regerar_splits(cfg, pd)
 
-    # legendas do AUDIO FINAL (sem remap = sem erro acumulado)
-    rc = os.path.join(pd, "_rebuild_captions.py")
     if os.path.exists(rc):
         subprocess.run([sys.executable, rc], cwd=pd, capture_output=True, text=True)
-    print(json.dumps({"ok": True, "duracao": ND, "cortes": len(CORTES), "splits": n_split}))
+    return {"ok": True, "duracao": ND, "cortes": len(CORTES), "splits": n_split,
+            "legendas": len(cfg["captions"])}
 
 
 if __name__ == "__main__":
     acao = sys.argv[1] if len(sys.argv) > 1 else "detectar"
-    (detectar if acao == "detectar" else aplicar)()
+    cfg_path = sys.argv[2] if len(sys.argv) > 2 else CFG
+    print(json.dumps((detectar if acao == "detectar" else aplicar)(cfg_path), ensure_ascii=False))

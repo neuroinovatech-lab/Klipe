@@ -113,6 +113,11 @@ inicializacao sem abrir o navegador e encerrar ao concluir, execute
 `-SkipDesktop` mantem apenas a versao de navegador. O modulo Desktop pode ser
 instalado depois com `tools/install-desktop.ps1`. Feche o Desktop antes de atualizar.
 
+Musica e narracao geradas no computador (Audio > Criar) nao entram no
+instalador: pesam GB e precisam de placa NVIDIA. Cada uma tem o seu instalador
+opcional, com `--custos` para ver o tamanho antes de baixar. Veja
+[Som e voz](SOM-E-VOZ.md). Os efeitos de Audio > Criar funcionam sem instalar nada.
+
 ## macOS
 
 O instalador automatico desta versao e para Windows. O Mac continua com o fluxo

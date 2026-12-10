@@ -45,13 +45,18 @@ function tarifa(nome, ajustes) {
 
 /** Anota um uso pago e devolve o que ele custou. Nunca lanca: falhar em
  *  gravar o registro nao pode derrubar o render que a pessoa esta fazendo. */
-function registrar({ tipo, modelo, segundos, tokensEntrada, tokensSaida, projeto, ajustes }) {
+function registrar({ tipo, modelo, segundos, tokensEntrada, tokensSaida, projeto, ajustes, usd }) {
   try {
     const seg = Number(segundos) || 0;
     // Video cobra por segundo; texto cobra por token, e por isso entrada e
     // saida tem preco diferente. Um so caminho de calculo esconderia isso.
     let t = 0, custo = 0;
-    if (tipo === "gemini") {
+    if (usd !== undefined && usd !== null && Number.isFinite(Number(usd))) {
+      // Quem ja sabe o preco exato (o Higgsfield orca o pedido antes de
+      // gerar) passa o valor; tarifa aqui seria um chute por cima do certo.
+      custo = Number(usd);
+      t = seg ? custo / seg : 0;
+    } else if (tipo === "gemini") {
       const ent = Number(tokensEntrada) || 0;
       const sai = Number(tokensSaida) || 0;
       custo = (ent / 1e6) * tarifa("tarifa_gemini_mtok_in", ajustes)
