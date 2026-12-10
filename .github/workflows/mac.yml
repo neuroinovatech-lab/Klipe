@@ -1,0 +1,79 @@
+name: Mac
+
+# Instala o Klipe num Mac de verdade (Apple Silicon) do jeito que o Claude Code
+# instala na maquina de alguem (INSTALAR_COM_CLAUDE.md): sem perguntas, a partir
+# do git. Depois confere edicao, recorte e render, reinstala por cima e roda os
+# testes.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    name: Instalar e exportar no Mac (Apple Silicon)
+    runs-on: macos-14
+    timeout-minutes: 75
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Branch local para o instalador clonar
+        run: git checkout -B instalador-ci
+
+      - name: Instalar como o Claude instala (sem perguntas)
+        env:
+          KLIPE_SEM_PERGUNTAS: "1"
+          KLIPE_REPO: ${{ github.workspace }}
+          KLIPE_RAMO: instalador-ci
+          KLIPE_HOME: ${{ runner.temp }}/Klipe
+          KLIPE_NAO_ABRIR: "1"
+          TERM: dumb
+        run: |
+          bash "mac/Instalar Klipe.command" < /dev/null | tee "$RUNNER_TEMP/instalar.log"
+          grep -q "KLIPE_INSTALADO_OK" "$RUNNER_TEMP/instalar.log"
+
+      - name: Conferir edição, recorte e render
+        working-directory: ${{ runner.temp }}/Klipe
+        run: |
+          .venv/bin/python tools/conferir_instalacao.py | tee "$RUNNER_TEMP/conferir.log"
+          grep -q "KLIPE_CONFERENCIA_OK" "$RUNNER_TEMP/conferir.log"
+
+      - name: Reinstalar por cima não mexe no código nem nos projetos
+        env:
+          KLIPE_SEM_PERGUNTAS: "1"
+          KLIPE_REPO: ${{ github.workspace }}
+          KLIPE_RAMO: instalador-ci
+          KLIPE_HOME: ${{ runner.temp }}/Klipe
+          KLIPE_NAO_ABRIR: "1"
+          TERM: dumb
+        run: |
+          mkdir -p "$KLIPE_HOME/public/projects/meu-projeto"
+          echo '{"marca": 1}' > "$KLIPE_HOME/public/projects/meu-projeto/edit_config.json"
+          bash "mac/Instalar Klipe.command" < /dev/null | tee "$RUNNER_TEMP/reinstalar.log"
+          grep -q "KLIPE_INSTALADO_OK" "$RUNNER_TEMP/reinstalar.log"
+          grep -q '"marca": 1' "$KLIPE_HOME/public/projects/meu-projeto/edit_config.json"
+          test -z "$(git -C "$KLIPE_HOME" status --porcelain --untracked-files=no)"
+
+      - name: Testes do Klipe no Mac
+        working-directory: ${{ runner.temp }}/Klipe
+        run: |
+          .venv/bin/python -m unittest discover -s tests -p "test_*.py"
+          PATH="$(brew --prefix node@22)/bin:$PATH" node --test tests/*.test.cjs
+
+      - name: Guardar os logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-mac
+          path: |
+            ~/Library/Logs/Klipe/
+            ${{ runner.temp }}/*.log
+          if-no-files-found: ignore

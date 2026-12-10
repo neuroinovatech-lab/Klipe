@@ -214,16 +214,20 @@ function pythonExe() {
   if (escolhido) return escolhido;
 
   const lar = process.env.USERPROFILE || process.env.HOME || "";
-  const candidatos = [
-    path.join(lar, "anaconda3", "envs", "klipe", "python.exe"),
-    path.join(lar, "miniconda3", "envs", "klipe", "python.exe"),
-    path.join(lar, ".conda", "envs", "klipe", "python.exe"),
-  ];
+  const win = process.platform === "win32";
+  // o .venv que o instalador cria na propria pasta (tools/install-windows.ps1,
+  // mac/Instalar Klipe.command). No Windows ele vem DEPOIS do conda, pra nao
+  // trocar o Python de quem ja usava o ambiente `klipe`; no Mac vem primeiro.
+  const venv = path.join(__dirname, ".venv", win ? "Scripts/python.exe" : "bin/python");
+  const conda = ["anaconda3", "miniconda3", ".conda"].map(base =>
+    path.join(lar, base, "envs", "klipe", win ? "python.exe" : "bin/python"));
+  const candidatos = win ? [...conda, venv] : [venv, ...conda];
   for (const c of candidatos) if (fs.existsSync(c)) return c;
   // ultimo recurso: o que estiver no PATH. Se faltar dependencia, o script
   // reclama com nome de pacote — melhor que "arquivo nao encontrado" de um
   // caminho que so existia no computador de quem escreveu.
-  return "python";
+  // (no Mac o comando e python3: `python` nem existe sem instalar a parte)
+  return win ? "python" : "python3";
 }
 
 // ─── INSTRUCOES (os .md que dirigem a geracao) ──────────────────────────

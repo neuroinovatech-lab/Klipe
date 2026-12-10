@@ -22,6 +22,8 @@ e o projeto usa versionamento semântico quando uma versão é distribuída.
 - Recorte da pessoa para os efeitos pelo MediaPipe do próprio Klipe, sem camada na timeline: `skills/klipe-editor/scripts/recorte_pessoa.py` recorta só os trechos que os efeitos usam e registra em `efeitoMascaras`; `retocar` corrige uma área entre dois segundos e `voltar` desfaz. Campo `recorte_borda` em qualquer efeito encolhe ou alarga o recorte
 - `skills/klipe-editor/scripts/quadro_efeito.py` mostra um instante com os efeitos e o recorte sobre magenta, com grade de coordenadas; o validador avisa efeito sem recorte e tipo inexistente; `CLAUDE.md` aponta o Claude Code para as regras e a skill
 - Remover fundo: limpeza opcional dos pedaços soltos de fundo (`islands` em `tools/assistant_vision.py`), desligada no painel e ligada no recorte dos efeitos
+- Instalação no Mac pelo Claude Code (`INSTALAR_COM_CLAUDE.md`) ou com dois cliques (`mac/Instalar Klipe.command`): Homebrew, Node 22, Python 3.11, FFmpeg, clone em `~/Klipe`, recorte MediaPipe e ícone na Mesa; `mac/abrir_klipe.sh` liga e abre; `tools/conferir_instalacao.py` confere edição, recorte e render; o GitHub Actions instala e exporta num Mac Apple Silicon a cada pull request
+- O servidor acha o `.venv` da própria pasta (no Mac, antes do conda); o aviso de atualização com dependências novas diz o que fazer no Mac
 - Identidade visual e documentação profissional do repositório
 - Templates de issues e pull requests
 - Verificação automática de sintaxe e arquivos JSON
