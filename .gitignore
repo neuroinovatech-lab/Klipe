@@ -6,9 +6,15 @@ logs/
 .venv/
 .venv-vision/
 .venv-desktop/
+.venv-voz/
 models/*.tflite
 models/*.source.json
 models/*.download
+# Narracao e musica locais: GB de pesos, baixados por tools/setup_voz.py e
+# tools/setup_musica.py. O ACE-Step e clonado (com o ambiente dele) em vendor/.
+models/voz/
+models/musica/
+vendor/
 venv/
 env/
 __pycache__/
@@ -76,3 +82,4 @@ referencias/
 Thumbs.db
 .idea/
 .vscode/
+models/mediapipe/

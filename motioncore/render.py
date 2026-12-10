@@ -71,17 +71,23 @@ def _saida_codec(codec: str, width: int, height: int) -> list[str]:
     if codec == "qtrle":
         return ["-vf", "unpremultiply=inplace=1",
                 "-c:v", "qtrle", "-pix_fmt", "argb"]
-    if codec == "preview":
+    if codec in ("preview", "preview-direto"):
         # metade da resolucao: o layout ja esta assado no arquivo, entao
         # encolher AQUI nao mente sobre quebra de linha (encolher antes de
         # desenhar mentiria — os estilos usam fonte em pixel absoluto)
+        #
+        # "preview-direto": quem chama JA desenhou no tamanho final. E o caso
+        # do efeito de video, que desenha num espaco logico 1080x1920
+        # escalado — desenhar pequeno nao mente, e desenhar grande pra depois
+        # encolher custava 4x (o rastreio e o fundo limpo sao por pixel).
         #
         # Arredondar pra PAR nao e frescura: h264 em yuv420p subamostra o
         # croma pela metade e recusa lado impar. Vale pra qualquer formato —
         # 1080x1920 (short), 1920x1080 (full HD), 1280x720 (HD) — e protege
         # de tamanhos torto tipo 1078 de largura.
-        w = max(2, (width // 2) // 2 * 2)
-        h = max(2, (height // 2) // 2 * 2)
+        div = 1 if codec == "preview-direto" else 2
+        w = max(2, (width // div) // 2 * 2)
+        h = max(2, (height // div) // 2 * 2)
         return ["-filter_complex",
                 f"unpremultiply=inplace=1,scale={w}:{h},format=rgba,split=2[c][a];"
                 f"[c]format=yuv420p[cc];"
@@ -153,7 +159,10 @@ def render_title_mov(title: dict, out_path: str | Path, width: int, height: int,
             bytes_ant = buf.tobytes()
             sig_ant = sig
             proc.stdin.write(bytes_ant)
-        proc.stdin.close()
+        # NAO fechar o stdin aqui: o communicate() abaixo fecha. No Mac e no
+        # Linux ele faz flush() do stdin antes, e com o stdin ja fechado isso
+        # e "ValueError: flush of closed file" (no Windows o caminho e outro
+        # e o erro nao aparecia). Pego no GitHub Actions, num Mac.
     except BrokenPipeError:
         pass
     except Exception:

@@ -108,6 +108,19 @@ def main() -> int:
         for index, item in enumerate(items):
             if isinstance(item, dict) and item.get("src"):
                 media_entries.append((f"{track}[{index}].src", item["src"]))
+    person_cutouts = config.get("efeitoMascaras", [])
+    if not isinstance(person_cutouts, list):
+        errors.append("efeitoMascaras must be a list")
+        person_cutouts = []
+    for index, item in enumerate(person_cutouts):
+        label = f"efeitoMascaras[{index}]"
+        if not isinstance(item, dict):
+            errors.append(f"{label} must be an object")
+            continue
+        start, end = item.get("startSec"), item.get("endSec")
+        if not isinstance(start, (int, float)) or not isinstance(end, (int, float)) or end <= start:
+            errors.append(f"{label} needs numeric startSec < endSec")
+        media_entries.append((f"{label}.src", item.get("src")))
     for label, src in media_entries:
         if not isinstance(src, str) or not src.strip():
             errors.append(f"{label} must be a non-empty string")
@@ -130,6 +143,25 @@ def main() -> int:
                 for problem in validar(item.get("cena") or {}, avisos=True):
                     target = errors if not problem.startswith("aviso:") else warnings
                     target.append(f"title {item.get('id', '<no id>')}: {problem}")
+
+    effect_titles = [item for item in titles if isinstance(item, dict) and item.get("style") == "efeito"] if isinstance(titles, list) else []
+    if effect_titles:
+        sys.path.insert(0, str(root))
+        try:
+            from motioncore.efeitos import TIPOS
+            from motioncore.efeito_fonte import falta_recorte
+        except Exception as exc:  # pragma: no cover - environment-specific
+            warnings.append(f"could not import the MotionCore effect engine: {exc}")
+        else:
+            for item in effect_titles:
+                kind = str((item.get("opcoes") or {}).get("tipo") or "")
+                if kind not in TIPOS:
+                    errors.append(f"title {item.get('id', '<no id>')}: unknown effect tipo {kind!r}")
+                    continue
+                for a, b in falta_recorte(item, config, public_dir):
+                    warnings.append(
+                        f"title {item.get('id', '<no id>')} ({kind}) has no person cutout for {a}..{b}s; "
+                        f"run skills/klipe-editor/scripts/recorte_pessoa.py gerar {config_path}")
 
     for warning in warnings:
         print(f"WARN  {warning}")

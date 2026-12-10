@@ -19,6 +19,23 @@ Nao execute de dentro do ZIP. Nao mova a pasta depois: os ambientes Python e o
 atalho guardam caminhos absolutos. Para outra maquina, baixe uma copia limpa e
 execute o instalador nela; transfira projetos separadamente.
 
+## Mac: pelo Claude Code
+
+No Mac, quem instala e o Claude Code da propria pessoa. Peca a ele:
+
+> Instale o Klipe neste Mac. Rode `curl -fsSL https://raw.githubusercontent.com/neuroinovatech-lab/Klipe/main/INSTALAR_COM_CLAUDE.md`, leia o guia inteiro e siga a risca.
+
+O guia ([INSTALAR_COM_CLAUDE.md](../INSTALAR_COM_CLAUDE.md)) roda
+`mac/Instalar Klipe.command`, que tambem funciona com dois cliques. Ele instala
+Homebrew (so este pede a senha do Mac), Node 22, Python 3.11 e FFmpeg, clona o
+Klipe em `~/Klipe` (o botao de atualizar usa o git), prepara `.venv` e o recorte
+(`.venv-vision`, MediaPipe), e poe o icone **Klipe** na Mesa. Reinstalar por cima
+atualiza o codigo e nao apaga projetos. `tools/conferir_instalacao.py` confere
+edicao, recorte e render num projeto de teste. O recorte da pessoa exige Mac com
+chip Apple: o MediaPipe nao publica versao para Mac Intel. O GitHub Actions
+(`.github/workflows/mac.yml`) instala e exporta num Mac Apple Silicon a cada
+pull request.
+
 ## O que e instalado
 
 - Node.js 22 se nao houver um Node compativel (22 ou mais novo).
@@ -112,6 +129,11 @@ inicializacao sem abrir o navegador e encerrar ao concluir, execute
 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/start-windows.ps1 -SmokeTest`.
 `-SkipDesktop` mantem apenas a versao de navegador. O modulo Desktop pode ser
 instalado depois com `tools/install-desktop.ps1`. Feche o Desktop antes de atualizar.
+
+Musica e narracao geradas no computador (Audio > Criar) nao entram no
+instalador: pesam GB e precisam de placa NVIDIA. Cada uma tem o seu instalador
+opcional, com `--custos` para ver o tamanho antes de baixar. Veja
+[Som e voz](SOM-E-VOZ.md). Os efeitos de Audio > Criar funcionam sem instalar nada.
 
 ## macOS
 

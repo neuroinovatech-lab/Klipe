@@ -1,0 +1,29 @@
+#som-panel{width:100%;min-width:0;box-sizing:border-box;color:var(--text,#f1f5f9);padding:12px 14px;font:12px system-ui;letter-spacing:0}
+#som-panel [hidden]{display:none!important}
+#ml-list>#som-panel{grid-column:1/-1;align-self:start}
+#som-panel .som-seg{display:flex;gap:4px;margin-bottom:12px}
+#som-panel .som-seg button{flex:1;background:#151d26;color:#a9bccb;border:1px solid #2b3744;border-radius:4px;padding:7px 6px;cursor:pointer}
+#som-panel .som-seg button[aria-selected=true]{background:#1c675e;color:#fff;border-color:#2f8f82}
+#som-panel label{display:block;margin:10px 0}
+#som-panel .som-check{display:flex;align-items:center;gap:6px;margin:8px 0}
+#som-panel .som-baixo{align-self:end;margin-bottom:12px}
+#som-panel fieldset{border:0;padding:0;margin:8px 0}
+#som-panel legend{color:#a9bccb;padding:0}
+#som-panel .som-dupla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#som-panel .som-linha{display:flex;gap:6px;align-items:stretch;margin-top:5px}
+#som-panel .som-linha input{margin-top:0}
+#som-panel input[type=number],#som-panel select,#som-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;background:#0b131c;color:#fff;border:1px solid #536171;padding:7px;border-radius:3px;font:inherit}
+#som-panel textarea{resize:vertical;line-height:1.45}
+#som-panel input[type=checkbox],#som-panel input[type=radio]{accent-color:#42bdac;margin:0}
+#som-panel button{background:#293b4c;color:#fff;border:1px solid #536171;border-radius:4px;padding:8px 10px;cursor:pointer}
+#som-panel button:disabled{opacity:.4;cursor:default}
+#som-panel button:focus-visible,#som-panel input:focus-visible,#som-panel select:focus-visible,#som-panel textarea:focus-visible{outline:2px solid #42bdac;outline-offset:1px}
+#som-panel footer{display:flex;gap:8px;margin:10px 0}
+#som-panel footer button{flex:1}
+#som-panel .som-por{background:#1c675e}
+#som-panel audio{display:block;width:100%;margin:8px 0;height:32px}
+#som-panel progress{display:block;width:100%;accent-color:#42bdac}
+#som-panel .som-nota{color:#8b9cab;margin:4px 0 8px;line-height:1.45}
+#som-panel .som-falta{background:#2a2113;border:1px solid #6b5420;border-radius:4px;padding:10px;line-height:1.5;margin-bottom:10px;color:#e8d5a8}
+#som-panel .som-falta code{display:block;margin-top:6px;background:#0b131c;color:#8de0d2;padding:6px 8px;border-radius:3px;user-select:all}
+#som-panel #som-status{min-height:36px;line-height:1.5;overflow-wrap:anywhere;color:#cfe3ef}

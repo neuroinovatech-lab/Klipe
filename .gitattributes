@@ -11,6 +11,8 @@
 *.py text eol=lf
 *.md text eol=lf
 *.sh text eol=lf
+*.command text eol=lf
+*.yml text eol=lf
 
 *.png binary
 *.jpg binary

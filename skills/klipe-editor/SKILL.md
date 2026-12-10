@@ -55,6 +55,32 @@ Use `style: "cena"` with a validated `cena` object. Prefer native DSL
 primitives, including animated `numero`, before introducing a hardcoded style.
 Never invent a field: run `motioncore.cena.validar()` and fix every error.
 
+## Video Effects And Person Cutout
+
+`style: "efeito"` items draw on the footage itself: behind or around the
+person, background swap, virtual camera, silhouette. They need Klipe's
+MediaPipe person cutout, made headless by
+`skills/klipe-editor/scripts/recorte_pessoa.py`. The effect types already in
+the catalog came from one client's reel: they are capabilities, not a menu, and
+their defaults are placeholders. Decide from the content; write texts for this
+video; build a new type when the idea needs one. Read
+[references/efeitos.md](references/efeitos.md) before adding effects, creating a
+type, or fixing a cutout error the user points at ("background showing at
+2.1 s"): it has the cutout, retouch, frame-check, and new-type workflows.
+
+## Hands, Body, Face, Objects And Sounds
+
+Klipe runs MediaPipe locally. It knows where the hands are (fingertips
+included), plus 7 gestures, 33 body points, the face (eyes, mouth, brows) with
+52 expressions, 80 object types, and 521 sound types. It can also cut the
+object under a point out of a frame.
+`skills/klipe-editor/scripts/rastreio.py` analyzes a project once, shows
+the points on the real screen frame, makes any b-roll or PNG follow a point
+(keyframes that survive zoom), and lists gestures, expressions, objects and
+sounds over time. These are senses, not effects to sprinkle on: use them when
+the edit needs to know where or when something is. Read
+[references/mediapipe.md](references/mediapipe.md) first.
+
 ## Project Integrity
 
 - A project is isolated by slug. Never write one project's config or media into

@@ -8,7 +8,7 @@ const {promisify} = require('node:util');
 const exec = promisify(execFile);
 const OFFICIAL = 'https://github.com/neuroinovatech-lab/Klipe.git';
 const protectedPath = name => /^(public\/(projects|\.config_backups|fonts)\/|config\/|projects\/|models\/|renders\/|output\/|\.venv|node_modules\/|\.klipe-runtime|klipe_settings|\.env(?:$|\.))|\.(db|sqlite3?)(?:$|-)/i.test(name);
-const requiresInstaller = name => /^(package(?:-lock)?\.json|requirements[^/]*\.txt|tools\/(?:ffmpeg-release\.json|.*(?:install|runtime|ffmpeg).*\.ps1)|app\/(?!README\.md).*)$/.test(name);
+const requiresInstaller = name => /^(package(?:-lock)?\.json|requirements[^/]*\.txt|tools\/(?:ffmpeg-release\.json|.*(?:install|runtime|ffmpeg).*\.ps1|setup_assistant_vision\.py)|mac\/Instalar Klipe\.command|app\/(?!README\.md).*)$/.test(name);
 
 class Updater {
   constructor(root, {remote = OFFICIAL, busy = () => false} = {}) {
@@ -92,7 +92,9 @@ class Updater {
       if (!plan.files.length) {
         this.state = {...plan, phase: 'current', message: 'O Klipe ja esta atualizado.'};
       } else if (plan.needsInstaller && action !== 'install') {
-        this.state = {...plan, phase: 'installer', message: 'Esta versao tambem altera dependencias ou o Desktop. Salve, feche e use Atualizar Klipe.bat para concluir a atualizacao.'};
+        this.state = {...plan, phase: 'installer', message: process.platform === 'darwin'
+          ? 'Esta versao tambem altera dependencias. Salve, feche o Klipe e rode mac/Instalar Klipe.command de novo (ou peca ao Claude) para concluir a atualizacao.'
+          : 'Esta versao tambem altera dependencias ou o Desktop. Salve, feche e use Atualizar Klipe.bat para concluir a atualizacao.'};
       } else if (action === 'check') {
         this.state = {...plan, phase: 'available', message: 'Nova versao disponivel.'};
       } else {

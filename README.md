@@ -137,16 +137,12 @@ Confira [o guia do Desktop](app/README.md) para os detalhes e limites desta vers
 
 ### macOS
 
-```bash
-brew install node python ffmpeg
-npm install
-python3 -m pip install -r requirements.txt
-chmod +x "Iniciar Klipe.command"
-./Iniciar\ Klipe.command
-```
-
-O núcleo do editor e o MotionCore funcionam no macOS. Integrações nativas como
-NVENC, Explorer e automações do DaVinci podem exigir adaptação ao sistema.
+Peça ao Claude Code no Mac: *"Instale o Klipe neste Mac. Rode `curl -fsSL
+https://raw.githubusercontent.com/neuroinovatech-lab/Klipe/main/INSTALAR_COM_CLAUDE.md`,
+leia o guia inteiro e siga à risca."* Ou abra `mac/Instalar Klipe.command` com dois
+cliques. Ele instala o que falta pelo Homebrew, baixa o Klipe em `~/Klipe` e põe o
+ícone **Klipe** na Mesa. O render usa x264 quando não há placa NVIDIA. O recorte da
+pessoa (MediaPipe) exige Mac com chip Apple.
 
 ### Execução manual
 

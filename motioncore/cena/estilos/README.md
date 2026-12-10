@@ -7,6 +7,7 @@ usa. Ver a regra zero em [../PROMPT.md](../PROMPT.md).
 | estilo | mundo | quando pedir |
 |---|---|---|
 | [prancha-gravada](prancha-gravada.md) | prancha científica do século XIX — papel envelhecido, tinta marrom, buril, serifa editorial | assunto expositivo, conceito abstrato, "explicar como funciona" |
+| [serifa-laranja](serifa-laranja.md) | legenda de reel falado em duas vozes — sans branca que segue a fala, serifa itálica laranja com brilho, flash de luz nas trocas | reel vertical de uma pessoa falando para a câmera, palestra, convite para evento |
 
 ## Título ou template? A pergunta é quantos textos ele tem
 

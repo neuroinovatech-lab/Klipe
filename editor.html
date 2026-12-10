@@ -3633,7 +3633,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
 
   <div class="tl-tb-sep"></div>
   <span class="tl-tb-label">Edição</span>
-  <button class="tl-tb-btn" onclick="NLE.autoEdit.open()" title="Auto-Edit (detectar silencios e fillers — opt-in)"><svg class="icon" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></button>
+  <button class="tl-tb-btn" onclick="NLE.autoEditar.abrir()" title="AutoEdit — corta pausas e repetições, legenda, zoom e som num clique"><svg class="icon" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></button>
   <!-- O OMNI subiu para a barra de cima, junto do AI Styles: os dois são
        geração por IA, e ele estava aqui no meio de ferramentas de corte. -->
   <button class="tl-tb-btn" onclick="NLE.consolidateCuts()" title="Juntar Cortes — remove gaps entre clips (estilo CapCut)"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12h6l3-3 3 3h6"/><path d="M9 9l-6 3 6 3"/><path d="M15 9l6 3-6 3"/></svg></button>
@@ -4075,6 +4075,10 @@ body:not(.theme-v2) #accent-picker { display: none; }
           <span>Pexels <em>— busca de b-roll de banco</em> <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">pegar grátis</a></span>
           <input type="text" id="cfg-pexels_key" placeholder="cole a chave" spellcheck="false">
         </label>
+        <label class="cfg-campo">
+          <span>Higgsfield <em>— cenas por IA (Mídia › Gerar cena)</em> <a href="https://console.higgsfield.ai" target="_blank" rel="noopener">criar chave</a></span>
+          <input type="text" id="cfg-higgsfield_key" placeholder="id:segredo" spellcheck="false">
+        </label>
       </div>
 
       <!-- RENDER -->
@@ -4121,32 +4125,8 @@ body:not(.theme-v2) #accent-picker { display: none; }
 
       <!-- SONS -->
       <div class="cfg-painel" data-painel="sons" style="display:none">
-        <p class="cfg-nota">Gera <strong>um efeito curto</strong> quando falta e procurar demora mais que fazer. Não substitui a biblioteca — som pronto quase sempre ganha. A ferramenta mora fora do Klipe, em <code>ferramentas/gerador_sfx/</code>, e é chamada só quando você pede.</p>
-
-        <label class="cfg-campo" style="display:flex;align-items:center;gap:10px">
-          <input type="checkbox" id="sfx-ligado" style="width:auto;margin:0" onchange="NLE.ajustes.ligarSons(this.checked)">
-          <span style="margin:0">Ativar o gerador de sons <em>— desligado por padrão</em></span>
-        </label>
-
-        <div id="sfx-corpo" style="opacity:.4;pointer-events:none">
-          <label class="cfg-campo">
-            <span>Que som você quer <em>— descreva em palavras</em></span>
-            <input type="text" id="sfx-texto" placeholder="ex: porta de madeira rangendo devagar" spellcheck="false">
-          </label>
-          <div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:10px">
-            <label class="cfg-campo" style="flex:1;margin:0">
-              <span>Modelo</span>
-              <select id="sfx-modelo" onchange="NLE.ajustes.custoDoModelo()"></select>
-            </label>
-            <label class="cfg-campo" style="width:104px;margin:0">
-              <span>Segundos</span>
-              <input type="number" id="sfx-segundos" value="4" min="0.5" max="47" step="0.5">
-            </label>
-            <button class="cfg-mini primario" style="padding:7px 16px" onclick="NLE.ajustes.gerarSom()">Gerar</button>
-          </div>
-          <p class="cfg-nota" id="sfx-custo"></p>
-          <div id="sfx-resultado"></div>
-        </div>
+        <p class="cfg-nota">Efeitos, música e narração agora são criados em <strong>Áudio → Criar</strong>, na biblioteca de mídia. Os efeitos saem na hora, sem instalar nada. Música e narração têm instalador próprio, que mostra o tamanho antes de baixar.</p>
+        <button class="cfg-mini primario" style="padding:7px 16px" onclick="NLE.ajustes.fechar();NLE.mediaLib.switchSubtab('criar')">Abrir Áudio → Criar</button>
       </div>
 
       <!-- INSTRUÇÕES -->
@@ -4706,9 +4686,10 @@ body:not(.theme-v2) #accent-picker { display: none; }
   </div>
 </div>
 
-<script src="/klipe_player.js?v=1788642600"></script>
+<script src="/klipe_player.js?v=1788742800"></script>
 <link rel="stylesheet" href="/klipe-video-transform.css">
 <script src="/klipe-video-transform.js"></script>
+<script src="/klipe-broll-tracks.js"></script>
 <script>
 /* ========================================================================
    MOTIONFORGE NLE - Complete Application with Canvas Preview Rendering
@@ -5521,15 +5502,28 @@ class StateManager {
   subscribe(fn) { this.listeners.push(fn); }
   notify() { this.listeners.forEach(fn => fn(this.state)); }
 
-  pushUndo() {
+  // `globais`: campos de fora das trilhas que ESTE passo também muda (o
+  // AutoEdit troca o estilo da legenda e liga a legenda). Só o passo que pede
+  // leva esses campos; os outros continuam guardando só as trilhas.
+  pushUndo(globais) {
     const snap = {
       tracks: JSON.parse(JSON.stringify(this.state.tracks)),
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
       videoDuration: this.state.videoDuration,
     };
+    if (globais && globais.length) snap.globais = this._globais(globais);
     this.undoSystem.pushState(snap);
   }
+
+  // undefined vira null: o JSON da pilha apagaria a chave e o campo não voltaria
+  _globais(chaves) { return Object.fromEntries(chaves.map(k => [k, this.state[k] === undefined ? null : this.state[k]])); }
+  _repor(globais) {
+    for (const [k, v] of Object.entries(globais || {})) { if (v === null) delete this.state[k]; else this.state[k] = v; }
+  }
+  // o passo que vai ser aplicado diz quais campos de fora ele tem; o estado de
+  // agora guarda os mesmos, senão o refazer não os devolveria
+  _topo(pilha) { try { return pilha.length ? JSON.parse(pilha[pilha.length - 1]) : null; } catch { return null; } }
 
   applyUndo() {
     const snap = {
@@ -5538,12 +5532,15 @@ class StateManager {
       selectedTrackId: this.state.selectedTrackId,
       videoDuration: this.state.videoDuration,
     };
+    const topo = this._topo(this.undoSystem.history);
+    if (topo && topo.globais) snap.globais = this._globais(Object.keys(topo.globais));
     const prev = this.undoSystem.undo(snap);
     if (prev) {
       this.state.tracks = prev.tracks;
       this.state.selection = prev.selection;
       this.state.selectedTrackId = prev.selectedTrackId;
       if (prev.videoDuration !== undefined) this.state.videoDuration = prev.videoDuration;
+      this._repor(prev.globais);
       this.notify();
     }
   }
@@ -5555,12 +5552,15 @@ class StateManager {
       selectedTrackId: this.state.selectedTrackId,
       videoDuration: this.state.videoDuration,
     };
+    const topo = this._topo(this.undoSystem.future);
+    if (topo && topo.globais) snap.globais = this._globais(Object.keys(topo.globais));
     const next = this.undoSystem.redo(snap);
     if (next) {
       this.state.tracks = next.tracks;
       this.state.selection = next.selection;
       this.state.selectedTrackId = next.selectedTrackId;
       if (next.videoDuration !== undefined) this.state.videoDuration = next.videoDuration;
+      this._repor(next.globais);
       this.notify();
     }
   }
@@ -7722,7 +7722,11 @@ class PropertiesPanel {
     const compoundParts = isCompound ? COMPOUND_PARTS[clip.style] : null;
     const isTrueCompound = isCompound;
 
-    if (type === 'title') {
+    // Efeito de vídeo (zoom digital, tela verde, adesivo...): painel próprio,
+    // com o tipo e os textos do efeito — fonte/cor de título não se aplicam.
+    if (type === 'title' && clip.style === 'efeito' && window.KlipeEfeitos) {
+      html += KlipeEfeitos.painel(clip);
+    } else if (type === 'title') {
       html += `<div class="props-section">
         <div class="props-section-title">TÍTULO</div>
         <div class="prop-field"><label>Texto</label><textarea data-prop="text">${clip.text || ''}</textarea></div>
@@ -7843,6 +7847,12 @@ class PropertiesPanel {
             <option value="letterSplit" ${clip.subStyle === 'letterSplit' ? 'selected' : ''}>Lettering Split</option>
           </select>
         </div>
+        <div class="prop-field" title="No estilo Duas Vozes, a última palavra forte desta legenda entra grande, em serifa, no lugar da linha de baixo. Nos outros estilos não muda nada.">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="prop-caption-enfase" ${clip.enfase ? 'checked' : ''} style="width:14px;height:14px;accent-color:#E8940A;cursor:pointer">
+            <span style="font-size:10px;font-weight:600">Palavra de impacto <span style="font-size:8px;color:#888;font-weight:400">(estilo Duas Vozes)</span></span>
+          </label>
+        </div>
         <div class="prop-field" style="max-height:120px;overflow-y:auto;border:1px solid #333;border-radius:4px;margin-top:4px">
           ${(() => {
             // PERF: com 349 legendas, montar a lista inteira criava 349 nos DOM
@@ -7897,12 +7907,16 @@ class PropertiesPanel {
                 // palavra forte 2x em serifada itálica. Sem cor de destaque —
                 // o contraste é de tamanho e de forma da letra.
                 { id: 'editorial', nome: 'Editorial', html: `<span style="font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#f5f0d0;display:inline-flex;gap:4px;align-items:baseline"><span>é</span><span>assim</span><i style="font-family:Georgia,serif;font-weight:700;font-size:19px;color:#f5f0d0">que</i></span>` },
+                // Duas Vozes: linha branca que segue a fala e, embaixo, o fim
+                // do pedaço em serifa itálica na cor de destaque, com brilho.
+                // Na legenda marcada "Palavra de impacto", a de baixo cresce.
+                { id: 'duas-vozes', nome: 'Duas Vozes', html: `<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1"><span style="font-family:Gilroy,Montserrat,sans-serif;font-weight:800;font-size:8px;color:#fff">a sua legenda fica</span><i style="font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:14px;color:${hl};text-shadow:0 0 6px ${hl}">assim</i></span>` },
               ];
               const cur = s.captionStyle || 'words';
               // Os estilos que o nosso motor ainda nao desenha ficam apagados e
               // avisados. Sem isso voce clica, a legenda some da tela e nao ha
               // como saber que o motivo e "esse estilo nao existe no motor".
-              const PORTADOS_LEGENDA = ['outline', 'boxed', 'destaque', 'forte-caixa', 'serif-mista', 'editorial'];
+              const PORTADOS_LEGENDA = ['outline', 'boxed', 'destaque', 'forte-caixa', 'serif-mista', 'editorial', 'duas-vozes'];
               return cards.map(c => {
                 const ok = PORTADOS_LEGENDA.includes(c.id);
                 return `
@@ -8155,7 +8169,9 @@ class PropertiesPanel {
           <!-- Rotacao saiu daqui: auditoria confirmou que nenhum lado a aplicava em b-roll (payload enviava, player nao passava, render sem filtro). O de TITULO funciona e e outro painel. Para implementar um dia: o shader ja aceita rotacao; falta o rotate com c=none no grafo ffmpeg. -->
         </div>
         <div class="prop-field"><label>Opacidade</label><div class="prop-slider-row"><input type="range" min="0" max="1" step="0.05" value="${clip.opacity !== undefined ? clip.opacity : 1}" data-prop="opacity"><span class="val">${clip.opacity !== undefined ? clip.opacity : 1}</span></div></div>
+        ${NLE._brollTemKeyframes(clip) ? '<div class="prop-hint" style="font-size:9px;color:#e8940a;margin:-2px 0 4px">Este clipe tem keyframes: o que estiver animado em MOVIMENTO manda, e o valor daqui só vale para o que não estiver.</div>' : ''}
       </div>
+      ${NLE._brollAnimHtml(clip)}
       ${renderSpeedSection()}`;
     }
 
@@ -8215,6 +8231,9 @@ class PropertiesPanel {
     if (type === 'music') {
       const toSrc = (m) => typeof m === 'string' ? m : (m && (m.src || m.name)) || '';
       const musicFiles = (s.availableMusic || []).map(toSrc).filter(Boolean);
+      // O arquivo do clipe sempre na lista: audio do projeto (gravado, criado em
+      // Audio > Criar) nao esta na biblioteca e o select mostrava outro arquivo.
+      if (clip.src && !musicFiles.includes(clip.src)) musicFiles.unshift(clip.src);
       html += `<div class="props-section">
         <div class="props-section-title">MÚSICA</div>
         <div class="prop-field"><label>Arquivo</label><select data-prop="src">
@@ -8231,6 +8250,7 @@ class PropertiesPanel {
     if (type === 'sfx') {
       const toSrc = (f) => typeof f === 'string' ? f : (f && (f.src || f.name)) || '';
       const sfxFiles = (s.availableSfx || []).map(toSrc).filter(Boolean);
+      if (clip.src && !sfxFiles.includes(clip.src)) sfxFiles.unshift(clip.src);
       html += `<div class="props-section">
         <div class="props-section-title">SFX</div>
         <div class="prop-field"><label>Arquivo</label><select data-prop="src">
@@ -8618,6 +8638,10 @@ class PropertiesPanel {
       });
     });
 
+    // ── BIND: movimento (keyframes) e degradê do b-roll ──
+    if (type === 'broll') NLE._brollAnimBind(contentEl, clip);
+    if (type === 'title' && clip.style === 'efeito' && window.KlipeEfeitos) KlipeEfeitos.ligar(contentEl, clip);
+
     // ── BIND: Minimalist B-Roll controls ──
     const btnGenMini = contentEl.querySelector('#btn-gen-mini');
     if (btnGenMini) {
@@ -8756,6 +8780,13 @@ class PropertiesPanel {
 
     // ── BIND: Caption per-clip sub-style ──
     if (type === 'caption') {
+      // palavra de impacto (Duas Vozes): liga e desliga com Ctrl+Z
+      const enfaseCb = contentEl.querySelector('#prop-caption-enfase');
+      if (enfaseCb) enfaseCb.addEventListener('change', () => {
+        NLE.sm.pushUndo();
+        if (enfaseCb.checked) clip.enfase = true; else delete clip.enfase;
+        NLE.syncPlayerFromState();
+      });
       const subStyleSel = contentEl.querySelector('#prop-caption-substyle');
       if (subStyleSel) subStyleSel.addEventListener('change', () => {
         const val = subStyleSel.value || undefined;
@@ -9198,8 +9229,13 @@ const NLE = {
       const tracks = [
         // Video — always 1 track, but now restores cuts from saved config
         applyZ({ id: 'track-video-1', type: 'video', name: 'Video', locked: false, muted: false, visible: true, clips: savedVideoClips }),
-        // B-Rolls — auto distribute
-        ...this._distributeToLanes(brollClips, 'broll', 'B-Rolls', 'track-broll').map(applyZ),
+        // B-Rolls — volta cada clipe para a trilha em que estava. Redistribuir
+        // por horário trocava a ordem das camadas: o recorte da pessoa voltava
+        // abaixo do cenário e sumia. Trilha que já vem com Z não usa o mapa
+        // por id, que não sabe o que mudou de lugar.
+        ...KlipeBrollTracks.remontar(brollClips, config.brollTracks,
+          clips => this._distributeToLanes(clips, 'broll', 'B-Rolls', 'track-broll'))
+          .map(t => typeof t.zOrder === 'number' ? t : applyZ(t)),
         // Shapes — single track (criada on-demand quando user adiciona primeira forma)
         applyZ({ id: 'track-shape-1', type: 'shape', name: 'Formas', locked: false, muted: false, visible: true, clips: shapeClips }),
         // Titles — auto distribute (this is the key one!)
@@ -9283,6 +9319,9 @@ const NLE = {
         // so we drop them and let the user regenerate to get a proper .webm.
         personMaskSrc: (config.personMaskSrc && /\.webm$/i.test(config.personMaskSrc)) ? config.personMaskSrc : null,
         personMaskRange: (config.personMaskSrc && /\.webm$/i.test(config.personMaskSrc)) ? (config.personMaskRange || null) : null,
+        // recortes da pessoa usados pelos itens `efeito` (MediaPipe, por trecho;
+        // gerados por skills/klipe-editor/scripts/recorte_pessoa.py)
+        efeitoMascaras: Array.isArray(config.efeitoMascaras) ? config.efeitoMascaras : [],
         personMaskFeather: typeof config.personMaskFeather === 'number' ? config.personMaskFeather : 0,
       });
 
@@ -9484,6 +9523,15 @@ const NLE = {
           if (c.rotation) b.rotation = c.rotation;
           if (c.opacity !== undefined && c.opacity !== 1) b.opacity = c.opacity;
           if (c.speed && c.speed !== 1) b.speed = c.speed;
+          // keyframes de posição/escala e degradê (KlipeBrollAnim no player,
+          // motioncore/broll_anim.py no render). Sem gravar aqui, o painel
+          // mostrava o movimento e o Save jogava fora.
+          if (c.mask && (c.mask.edge === 'bottom' || c.mask.edge === 'top')) b.mask = { edge: c.mask.edge, from: c.mask.from, to: c.mask.to };
+          if (c.keyframes && window.KlipeBrollAnim) {
+            const kf = {};
+            for (const prop of KlipeBrollAnim.PROPS) { const l = KlipeBrollAnim.limpar(c.keyframes[prop]); if (l) kf[prop] = l; }
+            if (Object.keys(kf).length) b.keyframes = kf;
+          }
           if (c.generated) { b.generated = true; b.generatedStyle = c.generatedStyle; b.generatedText = c.generatedText; b.generatedSubtext = c.generatedSubtext; b.generatedColor = c.generatedColor; }
           return b;
         }),
@@ -9537,6 +9585,8 @@ const NLE = {
           // mas o projeto salvo perdia o karaokê e ninguém sabia por quê.
           ...(c.words && c.words.length ? { words: c.words } : {}),
           ...(c.subStyle ? { subStyle: c.subStyle } : {}),
+          // palavra de impacto do estilo Duas Vozes
+          ...(c.enfase ? { enfase: true } : {}),
         })),
         // showCaptions PRECISA ser gravado: sem isso loadConfig le undefined,
         // cai no default 'desligado' e a legenda some a cada reload.
@@ -9613,7 +9663,12 @@ const NLE = {
         // Person alpha mask (RVM-generated) — for "text behind person" effect
         personMaskSrc: s.personMaskSrc || undefined,
         personMaskRange: s.personMaskRange || undefined,
+        efeitoMascaras: (s.efeitoMascaras && s.efeitoMascaras.length) ? s.efeitoMascaras : undefined,
         personMaskFeather: typeof s.personMaskFeather === 'number' ? s.personMaskFeather : 0,
+        // Em que trilha está cada b-roll, na ordem das trilhas. A lista
+        // `brolls` acima é chata; sem isto a carga redistribuía por horário
+        // e a camada de cima podia voltar por baixo.
+        brollTracks: KlipeBrollTracks.disposicao(s.tracks),
         //  Track z-order map (user-adjustable stacking)
         trackZOrders: s.tracks.reduce((m, t) => {
           if (typeof t.zOrder === 'number' && t.zOrder !== 0) m[t.id] = t.zOrder;
@@ -10344,6 +10399,7 @@ const NLE = {
         // não acontecia — a legenda aparecia inteira, calada, sem erro nenhum.
         ...(c.words && c.words.length ? { words: c.words } : {}),
         ...(c.subStyle ? { subStyle: c.subStyle } : {}),
+        ...(c.enfase ? { enfase: true } : {}),
       })),
       titles: this._clipsByType('title').map(c => ({
         id: c.id, startSec: c.startSec, endSec: c.endSec, text: c.text, style: c.style,
@@ -10411,6 +10467,8 @@ const NLE = {
         ...(c.rotation ? { rotation: c.rotation } : {}),
         ...(c.opacity !== undefined && c.opacity !== 1 ? { opacity: c.opacity } : {}),
         ...(c.speed && c.speed !== 1 ? { speed: c.speed } : {}),
+        ...(c.mask ? { mask: c.mask } : {}),
+        ...(c.keyframes ? { keyframes: c.keyframes } : {}),
         ...(c.generated ? { generated: true, generatedStyle: c.generatedStyle, generatedText: c.generatedText, generatedSubtext: c.generatedSubtext, generatedColor: c.generatedColor, label: c.label } : {}),
       })),
       zooms: this._clipsByType('zoom'),
@@ -10510,6 +10568,8 @@ const NLE = {
       personMaskSrc: (s.personMaskSrc && s.personMaskRange) ? s.personMaskSrc : null,
       personMaskStartSec: (s.personMaskSrc && s.personMaskRange) ? s.personMaskRange.startSec : null,
       personMaskEndSec: (s.personMaskSrc && s.personMaskRange) ? s.personMaskRange.endSec : null,
+      // sempre uma lista: o efeito usa a do estado (vale antes de salvar)
+      efeitoMascaras: s.efeitoMascaras || [],
       //  Edge feather — CSS filter blur applied to mask silhouette (live, no re-encode)
       // NOTE: This blurs the ENTIRE video (RGB+alpha). For true edge-only feather, use /api/feather-person-mask
       personMaskFeather: typeof s.personMaskFeather === 'number' ? s.personMaskFeather : 0,
@@ -12117,7 +12177,6 @@ const NLE = {
       document.querySelectorAll('.cfg-painel').forEach(d =>
         d.style.display = d.dataset.painel === nome ? '' : 'none');
       if (nome === 'instrucoes' && !this._doc) this.listarDocs();
-      if (nome === 'sons' && !this._modelos) this.carregarModelos();
       if (nome === 'gastos') this.carregarGastos();
     },
 
@@ -12152,104 +12211,6 @@ const NLE = {
         document.getElementById('cfg-gasto-lista').innerHTML =
           '<div style="color:#f85149;padding:8px 0">não consegui ler o registro</div>';
       }
-    },
-
-    // ─── SONS ───────────────────────────────────────────────────────────
-    // A ferramenta mora fora do Klipe. Aqui é só o atalho, e ele nasce
-    // desligado: pesa GB em modelo e a maioria nunca vai usar.
-    async carregarModelos() {
-      const sel = document.getElementById('sfx-modelo');
-      try {
-        const r = await (await fetch(`${API_BASE}/api/sfx/modelos`)).json();
-        if (r.erro) { document.getElementById('sfx-custo').textContent = r.erro; return; }
-        this._modelos = r.modelos;
-        document.getElementById('sfx-ligado').checked = !!r.ligado;
-        this._travarSons(!r.ligado);
-        sel.innerHTML = '';
-        for (const [nome, m] of Object.entries(r.modelos)) {
-          const o = document.createElement('option');
-          o.value = nome;
-          o.textContent = `${nome} — ${m.params}, até ${m.seg_max}s`;
-          sel.appendChild(o);
-        }
-        this.custoDoModelo();
-      } catch (e) { document.getElementById('sfx-custo').textContent = 'erro: ' + e.message; }
-    },
-
-    _travarSons(travado) {
-      const c = document.getElementById('sfx-corpo');
-      c.style.opacity = travado ? '.4' : '1';
-      c.style.pointerEvents = travado ? 'none' : 'auto';
-    },
-
-    async ligarSons(on) {
-      this._travarSons(!on);
-      await fetch(`${API_BASE}/api/ajustes`, {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ sfx_gerador: !!on }),
-      });
-      this._diz(on ? 'gerador de sons ligado' : 'gerador de sons desligado');
-    },
-
-    // O custo aparece ANTES de clicar. Descobrir que baixou 5 GB depois é a
-    // pior hora possível pra saber.
-    custoDoModelo() {
-      const m = this._modelos && this._modelos[document.getElementById('sfx-modelo').value];
-      if (!m) return;
-      document.getElementById('sfx-custo').innerHTML =
-        `Na primeira vez baixa <strong>${m.disco_gb} GB</strong>. `
-        + (m.cpu ? 'Roda no processador se não houver placa. ' : 'Precisa de placa. ')
-        + `Usa cerca de <strong>${m.vram_gb} GB</strong> enquanto gera, e devolve tudo ao terminar — `
-        + `o processo encerra junto. Máximo ${m.seg_max}s por som.`;
-      const seg = document.getElementById('sfx-segundos');
-      seg.max = m.seg_max;   // senão o servidor cortaria calado
-      if (Number(seg.value) > m.seg_max) seg.value = m.seg_max;
-    },
-
-    async gerarSom() {
-      const texto = document.getElementById('sfx-texto').value.trim();
-      const cx = document.getElementById('sfx-resultado');
-      if (!texto) { cx.textContent = 'diga o som que você quer'; return; }
-      cx.innerHTML = '<p class="cfg-nota">gerando… a primeira vez inclui baixar e carregar o modelo</p>';
-      try {
-        const r = await (await fetch(`${API_BASE}/api/sfx/gerar`, {
-          method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({
-            texto, modelo: document.getElementById('sfx-modelo').value,
-            segundos: Number(document.getElementById('sfx-segundos').value) || 4,
-          }),
-        })).json();
-
-        cx.innerHTML = '';
-        if (!r.ok) {
-          // Falha prevista traz causa e receita. Mostro a receita inteira: é o
-          // que resolve, e escondê-la deixaria a pessoa sem saída.
-          const t = document.createElement('p');
-          t.className = 'cfg-nota'; t.style.color = '#d29922';
-          t.textContent = r.erro || 'falhou';
-          cx.appendChild(t);
-          if (r.comofazer) {
-            const pre = document.createElement('pre');
-            pre.style.cssText = 'background:#0d1117;border:1px solid #30363d;border-radius:6px;'
-              + 'padding:10px;font-size:11px;color:#8b949e;white-space:pre-wrap;overflow:auto';
-            pre.textContent = r.comofazer;
-            cx.appendChild(pre);
-          }
-          return;
-        }
-
-        // ouvir ANTES de usar: gerador erra bastante, e o ponto do botão é
-        // você julgar se serve
-        const audio = document.createElement('audio');
-        audio.controls = true;
-        audio.style.cssText = 'width:100%;margin-bottom:8px';
-        audio.src = '/' + r.src;
-        const info = document.createElement('p');
-        info.className = 'cfg-nota';
-        info.textContent = `${r.segundos}s em ${r.dispositivo} · carregou em ${r.carga_s}s, `
-          + `gerou em ${r.geracao_s}s · salvo em ${r.src}, já na biblioteca de mídia`;
-        cx.append(audio, info);
-      } catch (e) { cx.textContent = 'falhou: ' + e.message; }
     },
 
     // ── chaves e render ─────────────────────────────────────────────────
@@ -14837,14 +14798,24 @@ const NLE = {
 
       const captions = [];
       data.forEach((seg, i) => {
-        const ns = o2n(seg.start), ne = o2n(seg.end);
-        if (ns === null || ne === null || ne <= ns) return;  // dropa o que foi cortado
+        let ns = o2n(seg.start), ne = o2n(seg.end), text = seg.text;
         const ws = palavras(seg);
+        if (seg.words && seg.words.length) {
+          // Pelas palavras que sobraram: um corte no começo da frase (uma
+          // tentativa refeita) levava a frase inteira junto. Sem palavra
+          // cortada, fica igual ao trecho original.
+          if (!ws.length || ws[ws.length - 1].end <= ws[0].start) return;
+          const inteira = ws.length === seg.words.length;
+          if (ns === null || !inteira) ns = ws[0].start;
+          if (ne === null || !inteira) ne = ws[ws.length - 1].end;
+          if (!inteira) text = ws.map(w => String(w.text || '').trim()).join(' ');
+        }
+        if (ns === null || ne === null || ne <= ns) return;  // dropa o que foi cortado
         captions.push({
           id: 'cap-' + String(captions.length + 1).padStart(3, '0'),
           startSec: ns,
           endSec: ne,
-          text: seg.text,
+          text,
           ...(ws.length ? { words: ws } : {}),
         });
       });
@@ -16204,6 +16175,241 @@ const NLE = {
     });
   },
 
+  // ── B-ROLL: MOVIMENTO (keyframes) e DEGRADÊ ──
+  // Os dados moram no clipe: `keyframes` = {posX|posY|scale: [[t, valor, easing]]}
+  // com `t` em segundos desde o início do clipe, e `mask` = {edge, from, to} em
+  // fração da altura do clipe. O player (KlipeBrollAnim) e o render
+  // (motioncore/broll_anim.py) fazem a mesma conta.
+  _BROLL_EASES: [
+    ['suave', 'Suave'], ['linear', 'Linear'], ['outSine', 'Freia leve'],
+    ['outCubic', 'Freia'], ['outExpo', 'Freia forte'], ['inQuad', 'Acelera'],
+    ['inOutSine', 'Acelera e freia'], ['outBack', 'Passa e volta'],
+  ],
+
+  _brollTemKeyframes(clip) {
+    const BA = window.KlipeBrollAnim;
+    return !!(BA && clip.keyframes && BA.PROPS.some(p => BA.limpar(clip.keyframes[p])));
+  },
+
+  /** Tempos (s) que têm keyframe em qualquer propriedade, sem repetir. */
+  _brollKfTempos(clip) {
+    const BA = window.KlipeBrollAnim, kf = clip.keyframes || {};
+    const ts = [];
+    for (const p of BA.PROPS) for (const k of (BA.limpar(kf[p]) || [])) {
+      if (!ts.some(t => Math.abs(t - k[0]) < 1e-3)) ts.push(+k[0].toFixed(3));
+    }
+    return ts.sort((a, b) => a - b);
+  },
+
+  _brollAnimHtml(clip) {
+    const BA = window.KlipeBrollAnim;
+    if (!BA) return '';
+    const kf = clip.keyframes || {};
+    const tempos = this._brollKfTempos(clip);
+    const easeEm = t => {
+      for (const p of BA.PROPS) {
+        const k = (BA.limpar(kf[p]) || []).find(k => Math.abs(k[0] - t) < 1e-3);
+        if (k && k[2]) return k[2];
+      }
+      return 'suave';
+    };
+    const campo = 'width:100%;min-width:0;box-sizing:border-box';
+    let h = `<div class="props-section">
+      <div class="props-section-title">MOVIMENTO</div>
+      <div class="prop-hint" style="font-size:9px;color:#888;margin:-2px 0 6px">Keyframes de posição e escala. O tempo conta do início do clipe, e o jeito de andar vale até o keyframe seguinte.</div>`;
+    if (tempos.length) {
+      h += `<div style="display:grid;grid-template-columns:52px 1fr 1fr 1fr 22px;gap:3px;font-size:9px;color:#888;margin-bottom:2px">
+        <span>tempo (s)</span><span>X</span><span>Y</span><span>escala</span><span></span></div>`;
+      tempos.forEach((t, i) => {
+        const p = BA.pose(clip, t), e = easeEm(t), ultimo = i === tempos.length - 1;
+        const opcoes = this._BROLL_EASES.some(([v]) => v === e) ? this._BROLL_EASES : [...this._BROLL_EASES, [e, e]];
+        h += `<div data-kf-t="${t}" style="display:grid;grid-template-columns:52px 1fr 1fr 1fr 22px;gap:3px;margin-bottom:2px">
+          <input type="number" step="0.01" min="0" value="${t}" data-kfc="t" style="${campo}">
+          <input type="number" step="1" value="${Math.round(p.posX)}" data-kfc="posX" style="${campo}">
+          <input type="number" step="1" value="${Math.round(-p.posY)}" data-kfc="posY" title="positivo sobe" style="${campo}">
+          <input type="number" step="0.01" min="0.05" value="${+p.scale.toFixed(3)}" data-kfc="scale" style="${campo}">
+          <button data-kf-del title="Apagar este keyframe" style="padding:0;background:#333;border:1px solid #555;color:#ff6b6b;border-radius:3px;cursor:pointer">✕</button>
+          ${ultimo ? '' : `<select data-kfc="ease" title="Como anda até o próximo keyframe" style="grid-column:2 / span 3;${campo};font-size:10px">${
+            opcoes.map(([v, n]) => `<option value="${v}" ${v === e ? 'selected' : ''}>→ ${n}</option>`).join('')}</select>`}
+        </div>`;
+      });
+    }
+    const btn = 'padding:5px 6px;background:#262626;border:1px solid #444;color:#ddd;border-radius:4px;cursor:pointer;font-size:10px';
+    h += `<button id="kf-add" style="${btn};width:100%;margin-top:4px">+ Keyframe no playhead</button>
+      <div style="display:flex;gap:3px;flex-wrap:wrap;margin-top:4px">
+        <button data-kf-preset="desce" title="Entra descendo do alto e freia (0,6 s)" style="${btn}">Desce do topo</button>
+        <button data-kf-preset="sobe" title="Entra subindo de baixo e freia (0,6 s)" style="${btn}">Sobe de baixo</button>
+        <button data-kf-preset="zoom" title="Aproxima 10% ao longo do clipe" style="${btn}">Zoom lento</button>
+        ${tempos.length ? `<button data-kf-preset="limpar" style="${btn};color:#ff6b6b">Limpar</button>` : ''}
+      </div>
+    </div>`;
+
+    const m = clip.mask || {};
+    const borda = (m.edge === 'bottom' || m.edge === 'top') ? m.edge : 'none';
+    h += `<div class="props-section">
+      <div class="props-section-title">DEGRADÊ</div>
+      <div class="prop-field"><label>Some</label><select data-mask="edge">
+        <option value="none" ${borda === 'none' ? 'selected' : ''}>Não (clipe inteiro)</option>
+        <option value="bottom" ${borda === 'bottom' ? 'selected' : ''}>Embaixo</option>
+        <option value="top" ${borda === 'top' ? 'selected' : ''}>Em cima</option>
+      </select></div>`;
+    if (borda !== 'none') {
+      const pct = v => +(100 * (Number(v) || 0)).toFixed(1);
+      const linha = (chave, rotulo) => `<div class="prop-field"><label>${rotulo}</label>
+        <div style="display:flex;gap:4px;align-items:center">
+          <input type="range" min="0" max="100" step="0.1" value="${pct(m[chave])}" data-mask="${chave}" style="flex:1">
+          <input type="number" min="0" max="100" step="0.1" value="${pct(m[chave])}" data-mask="${chave}" style="width:52px"> %</div></div>`;
+      h += borda === 'bottom'
+        ? linha('from', 'Inteiro até') + linha('to', 'Some de vez em')
+        : linha('from', 'Invisível até') + linha('to', 'Inteiro a partir de');
+      h += `<div class="prop-hint" style="font-size:9px;color:#888;margin:-2px 0 4px">Em % da altura do clipe, de cima para baixo. O degradê anda junto com o clipe.</div>`;
+    }
+    h += `</div>`;
+    return h;
+  },
+
+  _brollAnimBind(root, clip) {
+    const BA = window.KlipeBrollAnim;
+    if (!BA) return;
+    const sm = this.sm;
+    const H = (this.config && this.config.height) || sm.getState().height || 1080;
+    const dur = Math.max(0.01, clip.endSec - clip.startSec);
+    const aplicar = (painel = true) => {
+      this.renderer.renderAll();
+      this.syncPlayerFromState();
+      if (painel) this.renderProperties();
+    };
+    const arrumar = () => {
+      const kf = clip.keyframes || {};
+      for (const p of BA.PROPS) { const l = BA.limpar(kf[p]); if (l) kf[p] = l; else delete kf[p]; }
+      if (Object.keys(kf).length) clip.keyframes = kf; else delete clip.keyframes;
+    };
+    const achar = (l, t) => l.findIndex(k => Math.abs(k[0] - t) < 1e-3);
+    // grava `v` em `prop` no tempo `t`; mantém o easing que já estava lá
+    const gravar = (prop, t, v, ease) => {
+      const kf = clip.keyframes = clip.keyframes || {};
+      const l = BA.limpar(kf[prop]) || [];
+      const i = achar(l, t);
+      const e = ease !== undefined ? ease : (i >= 0 ? l[i][2] : undefined);
+      const k = e && e !== 'suave' ? [t, v, e] : [t, v];
+      if (i >= 0) l[i] = k; else l.push(k);
+      kf[prop] = BA.limpar(l);
+    };
+    const r3 = v => Math.round(v * 1000) / 1000;
+
+    root.querySelectorAll('[data-kf-t]').forEach(linha => {
+      const t = Number(linha.dataset.kfT);
+      linha.querySelectorAll('[data-kfc]').forEach(inp => inp.addEventListener('change', () => {
+        const c = inp.dataset.kfc;
+        let v = c === 'ease' ? inp.value : parseFloat(inp.value);
+        if (c !== 'ease' && !Number.isFinite(v)) return;
+        sm.pushUndo();
+        const kf = clip.keyframes || {};
+        if (c === 't') {
+          const novo = r3(Math.max(0, Math.min(dur, v)));
+          for (const p of BA.PROPS) {
+            const l = BA.limpar(kf[p]) || [];
+            const i = achar(l, t);
+            if (i < 0) continue;
+            const j = achar(l, novo);
+            if (j >= 0 && j !== i) l.splice(j, 1);
+            l[achar(l, t)][0] = novo;
+            kf[p] = l;
+          }
+        } else if (c === 'ease') {
+          for (const p of BA.PROPS) {
+            const l = BA.limpar(kf[p]) || [];
+            const i = achar(l, t);
+            if (i >= 0) l[i] = v && v !== 'suave' ? [l[i][0], l[i][1], v] : [l[i][0], l[i][1]];
+            if (l.length) kf[p] = l;
+          }
+        } else {
+          if (c === 'posY') v = -v;               // painel: positivo sobe
+          if (c === 'scale') v = Math.max(0.05, v);
+          gravar(c, t, v);
+        }
+        arrumar();
+        aplicar();
+      }));
+      linha.querySelector('[data-kf-del]')?.addEventListener('click', () => {
+        sm.pushUndo();
+        const kf = clip.keyframes || {};
+        for (const p of BA.PROPS) {
+          const l = (BA.limpar(kf[p]) || []).filter(k => Math.abs(k[0] - t) >= 1e-3);
+          kf[p] = l;
+        }
+        arrumar();
+        aplicar();
+      });
+    });
+
+    root.querySelector('#kf-add')?.addEventListener('click', () => {
+      const rel = r3(Math.max(0, Math.min(dur, sm.getState().playhead - clip.startSec)));
+      const p = BA.pose(clip, rel);
+      sm.pushUndo();
+      for (const prop of BA.PROPS) gravar(prop, rel, r3(p[prop]));
+      arrumar();
+      aplicar();
+      this.showStatus && this.showStatus(`Keyframe em ${rel.toFixed(2)} s do clipe`);
+    });
+
+    root.querySelectorAll('[data-kf-preset]').forEach(b => b.addEventListener('click', () => {
+      const qual = b.dataset.kfPreset;
+      const y = Number(clip.posY) || 0;
+      const s0 = Number(clip.scale) || 1;
+      const lh = H * s0;
+      const [modo, de, ate] = BA.mascara(clip);
+      const tempo = r3(Math.min(0.6, dur));
+      sm.pushUndo();
+      const kf = clip.keyframes = clip.keyframes || {};
+      if (qual === 'desce') {
+        // começa com a borda de baixo do que aparece (o fim do degradê, ou o
+        // pé do clipe) logo acima do quadro
+        const pe = modo === 1 ? ate : 1;
+        kf.posY = [[0, Math.round(-(H - lh) / 2 - pe * lh), 'outSine'], [tempo, y]];
+      } else if (qual === 'sobe') {
+        const topo = modo === 2 ? de : 0;
+        kf.posY = [[0, Math.round((H + lh) / 2 - topo * lh), 'outSine'], [tempo, y]];
+      } else if (qual === 'zoom') {
+        kf.scale = [[0, s0, 'linear'], [r3(dur), r3(s0 * 1.1)]];
+      } else if (qual === 'limpar') {
+        delete clip.keyframes;
+      }
+      arrumar();
+      aplicar();
+    }));
+
+    const masc = {};
+    root.querySelectorAll('[data-mask]').forEach(inp => (masc[inp.dataset.mask] = masc[inp.dataset.mask] || []).push(inp));
+    (masc.edge || []).forEach(sel => sel.addEventListener('change', () => {
+      sm.pushUndo();
+      const borda = sel.value;
+      if (borda !== 'bottom' && borda !== 'top') delete clip.mask;
+      else {
+        // padrão: a faixa do reel (inteiro até 600 e some em 900, num 1920)
+        const padrao = borda === 'bottom' ? { from: 0.31, to: 0.47 } : { from: 0.53, to: 0.69 };
+        const m = clip.mask && Number.isFinite(Number(clip.mask.from)) ? clip.mask : padrao;
+        clip.mask = { edge: borda, from: m.from, to: m.to };
+      }
+      aplicar();
+    }));
+    for (const chave of ['from', 'to']) {
+      const irmaos = masc[chave] || [];
+      irmaos.forEach(inp => {
+        const mudar = (final) => {
+          const v = parseFloat(inp.value);
+          if (!Number.isFinite(v) || !clip.mask) return;
+          if (final) sm.pushUndo();
+          clip.mask[chave] = Math.max(0, Math.min(1, v / 100));
+          irmaos.forEach(o => { if (o !== inp) o.value = inp.value; });
+          aplicar(false);
+        };
+        inp.addEventListener('change', () => mudar(true));
+        if (inp.type === 'range') inp.addEventListener('input', () => mudar(false));
+      });
+    }
+  },
+
   // ── VIDEO CLIP HELPERS (CapCut-style) ──
   // Setter para props GLOBAIS do state (videoFadeIn, videoFadeOut, etc.)
   _setGlobalProp(prop, val) {
@@ -16488,10 +16694,9 @@ const NLE = {
     _thumbCache: {},               // cache of generated <video> thumb URLs
 
     init() {
-      this.render();
-      // Show Vídeo Principal button (default tab is media)
-      const btn = document.getElementById('ml-import-main-btn');
-      if (btn) btn.style.display = '';
+      // switchTab, e nao so render: e ele que monta as subabas (Biblioteca /
+      // Gerar cena), o rotulo do "+" e o botao Vídeo Principal da aba aberta.
+      this.switchTab(this._currentTab || 'media');
     },
 
     //  Preset filters — curated looks inspired by popular films/artists.
@@ -16555,11 +16760,19 @@ const NLE = {
       // Sub-tabs for audio
       const subtabsEl = document.getElementById('ml-subtabs');
       if (subtabsEl) {
-        if (tab === 'audio') {
+        if (tab === 'media') {
+          // Midia > Gerar cena: o painel do Higgsfield (klipe-higgsfield.js).
+          subtabsEl.style.display = 'flex';
+          subtabsEl.innerHTML = `
+            <button class="ml-subtab ${this._mediaSubtab !== 'cena' ? 'active' : ''}" onclick="NLE.mediaLib.switchMediaSubtab('biblioteca')">Biblioteca</button>
+            <button class="ml-subtab ${this._mediaSubtab === 'cena' ? 'active' : ''}" onclick="NLE.mediaLib.switchMediaSubtab('cena')" title="Gerar uma cena nova com IA (Higgsfield) e pôr como b-roll">Gerar cena</button>
+          `;
+        } else if (tab === 'audio') {
           subtabsEl.style.display = 'flex';
           subtabsEl.innerHTML = `
             <button class="ml-subtab ${this._currentSubtab === 'music' ? 'active' : ''}" onclick="NLE.mediaLib.switchSubtab('music')">Música</button>
             <button class="ml-subtab ${this._currentSubtab === 'sfx' ? 'active' : ''}" onclick="NLE.mediaLib.switchSubtab('sfx')">Efeitos sonoros</button>
+            <button class="ml-subtab ${this._currentSubtab === 'criar' ? 'active' : ''}" onclick="NLE.mediaLib.switchSubtab('criar')" title="Criar efeito, música ou narração neste computador">Criar</button>
           `;
         } else {
           subtabsEl.style.display = 'none';
@@ -16579,6 +16792,9 @@ const NLE = {
         };
         addBtn.textContent = lbls[tab] || '+ Adicionar';
       }
+      // Em Audio > Criar o painel tem os proprios botoes; busca e "+" nao se aplicam.
+      const mlHeader = document.querySelector('#media-lib .ml-header');
+      if (mlHeader) mlHeader.style.display = ((tab === 'audio' && this._currentSubtab === 'criar') || (tab === 'media' && this._mediaSubtab === 'cena')) ? 'none' : '';
       // Show "Vídeo Principal" button only on Media tab
       const importMainBtn = document.getElementById('ml-import-main-btn');
       if (importMainBtn) importMainBtn.style.display = tab === 'media' ? '' : 'none';
@@ -16592,6 +16808,11 @@ const NLE = {
       const searchEl = document.getElementById('ml-search');
       if (searchEl) searchEl.value = '';
       this.switchTab('audio');
+    },
+
+    switchMediaSubtab(sub) {
+      this._mediaSubtab = sub === 'cena' ? 'cena' : 'biblioteca';
+      this.switchTab('media');
     },
 
     filter(value) {
@@ -16800,6 +17021,8 @@ const NLE = {
             portado: st._ok,
             type: 'title-style',
           }));
+        // efeitos de vídeo (desenhados pelo MotionCore a partir do quadro do vídeo)
+        if (window.KlipeEfeitos) items = items.concat(KlipeEfeitos.itensDaBiblioteca());
       } else if (this._currentTab === 'zoom') {
         const types = [
           { label: 'Hard In 1.3x', direction: 'in', intensity: 1.3 },
@@ -16868,6 +17091,27 @@ const NLE = {
 
       // Reset list classes
       list.classList.toggle('ml-list-rows', tab === 'audio' || tab === 'zoom');
+
+      // ─── MIDIA > GERAR CENA: cena nova pelo Higgsfield (klipe-higgsfield.js) ───
+      // Mesmo arranjo do Audio > Criar: um no so, pendurado de novo a cada render.
+      if (tab === 'media' && this._mediaSubtab === 'cena') {
+        list.classList.remove('ml-list-rows');
+        list.replaceChildren();
+        if (NLE.cena) NLE.cena.mount(list);
+        else list.innerHTML = '<p style="padding:12px;color:#8b949e">O painel de cenas não carregou.</p>';
+        return;
+      }
+
+      // ─── AUDIO > CRIAR: efeito, musica e narracao gerados aqui (klipe-som.js) ───
+      // O painel e um no so, guardado em NLE.som: re-render so o pendura de
+      // novo, sem perder o que a pessoa digitou nem a geracao em andamento.
+      if (tab === 'audio' && this._currentSubtab === 'criar') {
+        list.classList.remove('ml-list-rows');
+        list.replaceChildren();
+        if (NLE.som) NLE.som.mount(list);
+        else list.innerHTML = '<p style="padding:12px;color:#8b949e">O painel de som não carregou.</p>';
+        return;
+      }
 
       // ─── AUDIO TAB (rows with music/sfx cards grouped by category) ───
       if (tab === 'audio') {
@@ -17779,6 +18023,11 @@ const NLE = {
         if (!track) { NLE.showToast('Nenhuma trilha de título disponível', true); return; }
         track.clips.push({ id: mkId(), startSec: playhead, endSec: playhead + 3, text: 'NOVO TÍTULO', style: item.src });
         NLE.showToast(` Título (${item.src}) adicionado em ${playhead.toFixed(1)}s`);
+      } else if (item.type === 'efeito-novo' && window.KlipeEfeitos) {
+        const track = s.tracks.find(t => t.type === 'title');
+        if (!track) { NLE.showToast('Nenhuma trilha de título disponível', true); return; }
+        track.clips.push(KlipeEfeitos.novo(item.src, playhead, mkId()));
+        NLE.showToast(` Efeito adicionado em ${playhead.toFixed(1)}s — a prévia leva alguns segundos`);
       } else if (item.type === 'zoom-preset') {
         const track = s.tracks.find(t => t.type === 'zoom');
         if (!track) { NLE.showToast('Nenhuma trilha de zoom disponível', true); return; }
@@ -19327,6 +19576,7 @@ const NLE = {
       clip._splitCaptions = captionClips.map(c => ({
         startSec: c.startSec, endSec: c.endSec, text: c.text,
         ...(c.subStyle ? { subStyle: c.subStyle } : {}),
+        ...(c.enfase ? { enfase: true } : {}),
         ...(c.font1 ? { font1: c.font1 } : {}), ...(c.font2 ? { font2: c.font2 } : {}), ...(c.font3 ? { font3: c.font3 } : {}),
       }));
       // Also keep legacy subStyle overrides for backward compat
@@ -20000,6 +20250,7 @@ const NLE = {
           ? NLE.sm.getState().tracks.filter(t => t.type === 'caption').flatMap(t => t.clips)
           : (this._captions || []).filter(c => c.endSec > clip.startSec && c.startSec < clip.endSec)
         ).map(c => ({ startSec: c.startSec, endSec: c.endSec, text: c.text, subStyle: c.subStyle,
+          ...(c.enfase ? { enfase: true } : {}),
           ...(c.font1 ? { font1: c.font1 } : {}), ...(c.font2 ? { font2: c.font2 } : {}), ...(c.font3 ? { font3: c.font3 } : {}),
         })),
         titles: adjustedTitles,
@@ -21371,6 +21622,13 @@ setTimeout(() => { if (NLE.mediaLib && NLE.mediaLib.render) NLE.mediaLib.render(
 <script src="/klipe-assist-core.js"></script>
 <link rel="stylesheet" href="/klipe-background.css">
 <script src="/klipe-background.js"></script>
+<script src="/klipe-efeitos.js"></script>
+<link rel="stylesheet" href="/klipe-som.css">
+<script src="/klipe-som.js"></script>
+<link rel="stylesheet" href="/klipe-autoedit.css">
+<script src="/klipe-autoedit.js"></script>
+<link rel="stylesheet" href="/klipe-higgsfield.css">
+<script src="/klipe-higgsfield.js"></script>
 <script src="/klipe-updates.js"></script>
 <link rel="stylesheet" href="/klipe-workspace.css">
 <script src="/klipe-workspace.js"></script>

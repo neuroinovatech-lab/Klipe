@@ -27,6 +27,7 @@ from pathlib import Path
 
 import skia
 
+from . import efeito_fonte
 from .fonts import FontRegistry
 from .scene import Title, TitleRenderer
 from .styles import STYLES
@@ -69,6 +70,8 @@ def _renderer(spec: dict, w: int, h: int, fps: float) -> TitleRenderer:
 def desenhar(corpo: dict) -> bytes:
     """PNG com alpha de UM quadro do título."""
     spec = dict(corpo.get("title") or {})
+    # efeito de video: o titulo precisa saber que video e que segundo ele cobre
+    spec = efeito_fonte.injetar_de_arquivo(spec, corpo.get("_config"), RAIZ / "public")
     # o preview manda em escala reduzida: o layout é proporcional, então o
     # desenho é o mesmo, só que com menos pixel pra encher
     w = int(corpo.get("width") or 1080)
@@ -82,6 +85,10 @@ def desenhar(corpo: dict) -> bytes:
     if dur_frames:
         spec["endSec"] = spec["startSec"] + float(dur_frames) / fps
 
+    if spec.get("style") == efeito_fonte.ESTILO:
+        # o efeito desenha em espaco logico: meia resolucao e o mesmo desenho
+        # a 1/4 do custo, e o player estica o quadro ate o canvas
+        w, h = max(2, w // 2), max(2, h // 2)
     r = _renderer(spec, w, h, fps)
     img = r.render_still(float(corpo.get("frame") or 0))
     # encodeToData() sem argumento = PNG. A forma com formato exige tambem o
@@ -140,6 +147,9 @@ def assar(corpo: dict) -> dict:
     from .render import render_title_mov
 
     spec = dict(corpo.get("title") or {})
+    # ANTES de zerar o inicio: o efeito leva o segundo real do video em
+    # opcoes._fonte (e por isso mover o item assa de novo, pela chave)
+    spec = efeito_fonte.injetar_de_arquivo(spec, corpo.get("_config"), RAIZ / "public")
     w = int(corpo.get("width") or 1080)
     h = int(corpo.get("height") or 1920)
     fps = float(corpo.get("fps") or 30)
@@ -176,7 +186,12 @@ def assar(corpo: dict) -> dict:
                 return {"src": rel, "cache": False, "reuso": True,
                         "segundos": round(dt, 1)}
 
-        r = render_title_mov(spec, destino, w, h, fps=fps, codec="preview")
+        if spec.get("style") == efeito_fonte.ESTILO:
+            # desenha ja no tamanho do clipe (metade): ver "preview-direto"
+            r = render_title_mov(spec, destino, max(2, (w // 2) // 2 * 2),
+                                 max(2, (h // 2) // 2 * 2), fps=fps, codec="preview-direto")
+        else:
+            r = render_title_mov(spec, destino, w, h, fps=fps, codec="preview")
         print(f"[preview] assou {spec.get('style')} {r['frames']}f em "
               f"{time.time()-t0:.1f}s ({r['size_mb']} MB)", flush=True)
         return {"src": rel, "cache": False, "segundos": round(time.time() - t0, 1),
@@ -201,6 +216,11 @@ def miniatura(corpo: dict) -> dict:
     dur = float(corpo.get("duracaoSeg") or 4.0)
     spec["startSec"], spec["endSec"] = 0.0, dur
     frame = round(dur * fps * 0.6)
+    # Cena mais curta que esse instante (um flash de 0,36 s) já acabou ali e a
+    # miniatura saía vazia: nesse caso o miolo é o da própria cena.
+    cena_dur = float((spec.get("cena") or {}).get("duracao") or 0) if spec.get("style") == "cena" else 0
+    if 0 < cena_dur < frame / fps:
+        frame = round(cena_dur * fps * 0.6)
 
     chave = hashlib.sha1(
         json.dumps([spec, w, h, fps, frame, "thumb"], sort_keys=True,
@@ -222,6 +242,24 @@ def miniatura(corpo: dict) -> dict:
         return {"src": rel, "cache": False}
 
 
+def _config_base(corpo: dict) -> dict:
+    """O edit_config do projeto da aba; sem ele, o global de antes.
+
+    O servidor do editor manda o caminho em `_config` (ele sabe qual projeto
+    a aba abriu; o motor nao). Antes so existia o global, e numa aba em
+    /p/<slug> ele e de outro projeto — ou o vazio de fabrica, com duracao 0:
+    o pedaco de legenda saia "vazio" e o preview nunca mostrava legenda,
+    enquanto o render (que le o do projeto) mostrava.
+    """
+    alvo = corpo.get("_config")
+    if alvo:
+        p = Path(alvo).resolve()
+        publico = (RAIZ / "public").resolve()
+        if p.name == "edit_config.json" and publico in p.parents and p.is_file():
+            return json.loads(p.read_text(encoding="utf-8"))
+    return json.loads((RAIZ / "public" / "edit_config.json").read_text(encoding="utf-8"))
+
+
 def miniatura_legenda(corpo: dict) -> dict:
     """
     PNG de uma legenda de exemplo, desenhada pelo MOTOR.
@@ -235,8 +273,11 @@ def miniatura_legenda(corpo: dict) -> dict:
     from .captions import CaptionRenderer
 
     estilo = corpo.get("estilo") or "outline"
-    texto = corpo.get("texto") or "é assim que fica a sua legenda"
-    base = json.loads((RAIZ / "public" / "edit_config.json").read_text(encoding="utf-8"))
+    # duas-vozes poe o fim do pedaco em serifa embaixo: a frase de exemplo
+    # termina numa palavra que aguenta ficar sozinha la ("assim")
+    texto = corpo.get("texto") or ("a sua legenda fica assim" if estilo == "duas-vozes"
+                                   else "é assim que fica a sua legenda")
+    base = _config_base(corpo)
 
     # legenda única cobrindo o instante que a gente desenha; o resto do
     # projeto (fonte, tamanho, cores) vem do config real, então o cartão
@@ -253,9 +294,8 @@ def miniatura_legenda(corpo: dict) -> dict:
 
     chave = hashlib.sha1(json.dumps(
         [estilo, texto, corpo.get("preset"), w, h, fps,
-         cfg.get("captionFont"), cfg.get("captionFontSize"), cfg.get("captionColor"),
-         cfg.get("captionHighlightColor"), cfg.get("captionMaxLines"),
-         cfg.get("captionWordGap"), "legenda-thumb"],
+         {k: v for k, v in cfg.items() if k.startswith("caption") and k != "captions"},
+         "legenda-thumb"],
         sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
     destino = CACHE / f"cl_{chave}.png"
     rel = f".preview_cache/cl_{chave}.png"
@@ -277,7 +317,8 @@ def miniatura_legenda(corpo: dict) -> dict:
         cv.save()
         cv.translate(0, -y0)
         # 40% da duração: já passou a entrada, a palavra do meio está ativa
-        r.draw_frame(cv, round(3.0 * fps * 0.4))
+        # (no duas-vozes, o fim do primeiro bloco: as duas linhas inteiras)
+        r.draw_frame(cv, r.quadro_vitrine(round(3.0 * fps * 0.4)))
         cv.restore()
         CACHE.mkdir(parents=True, exist_ok=True)
         destino.write_bytes(bytes(surf.makeImageSnapshot().encodeToData()))
@@ -320,13 +361,13 @@ def legenda(corpo: dict) -> dict:
     trecho que você está vendo é pago, e mexer numa legenda invalida só o
     pedaço dela em vez dos 17 minutos.
 
-    Lê o `edit_config.json` salvo — então legenda editada e não salva ainda
-    aparece no preview antigo. É o preço de não subir 330 legendas a cada
-    pedaço; salvar resolve.
+    A base (duração, tamanho, fps, estilo das partes) é o `edit_config.json`
+    salvo do projeto da aba; as legendas da janela e o estilo vêm do estado
+    atual, no corpo do pedido.
     """
     from .overlay import render_overlay_mov
 
-    cfg = json.loads((RAIZ / "public" / "edit_config.json").read_text(encoding="utf-8"))
+    cfg = _config_base(corpo)
     # O cliente manda o estado ATUAL (estilo + as legendas da janela). Sem isso
     # o preview só mudava depois de salvar, o que na prática era "o estilo da
     # legenda não muda". O disco fica só como base — duração, tamanho, fps.
@@ -345,14 +386,14 @@ def legenda(corpo: dict) -> dict:
     # A assinatura tem que cobrir tudo que muda o desenho: as legendas, o
     # estilo delas e a barra. Sem isso, editar uma legenda devolveria o
     # pedaço velho do cache.
+    # Todo campo caption* entra: com a base vindo do projeto, as partes da
+    # legenda (fonte/cor/escala de Power, Normal e Small) mudam de um projeto
+    # para outro, e dois projetos com o mesmo texto dividiriam o mesmo pedaco.
     marca = json.dumps([
-        cfg.get("captions"), cfg.get("showCaptions"), cfg.get("captionStyle"),
-        cfg.get("captionFont"), cfg.get("captionFontSize"), cfg.get("captionColor"),
-        cfg.get("captionHighlightColor"), cfg.get("captionKaraoke"),
-        cfg.get("captionMaxLines"), cfg.get("captionWordGap"), cfg.get("captionLineGap"),
-        cfg.get("captionX"), cfg.get("captionY"),
+        cfg.get("captions"), cfg.get("showCaptions"),
+        {k: v for k, v in cfg.items() if k.startswith("caption") and k != "captions"},
         cfg.get("showProgressBar"), cfg.get("barColor"), cfg.get("barHeight"),
-        cfg.get("width"), cfg.get("height"), fps, idx,
+        cfg.get("width"), cfg.get("height"), fps, idx, cfg.get("videoDuration"),
     ], sort_keys=True, ensure_ascii=False)
     chave = hashlib.sha1(marca.encode()).hexdigest()[:16]
     destino = CACHE / f"l_{chave}.mp4"

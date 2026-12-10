@@ -305,7 +305,10 @@ def render_overlay_mov(cfg: dict, out_path: str | Path, ffmpeg: str = FFMPEG,
             surface.readPixels(info, buf, width * 4, 0, 0)
             bytes_ant = buf.tobytes()
             proc.stdin.write(bytes_ant)
-        proc.stdin.close()
+        # NAO fechar o stdin aqui: o communicate() abaixo fecha. No Mac e no
+        # Linux ele faz flush() do stdin antes, e com o stdin ja fechado isso
+        # e "ValueError: flush of closed file" (no Windows o caminho e outro
+        # e o erro nao aparecia). Pego no GitHub Actions, num Mac.
     except BrokenPipeError:
         pass
     except Exception:

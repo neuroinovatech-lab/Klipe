@@ -6,10 +6,25 @@ const crypto = require("crypto");
 const { spawn } = require("child_process");
 const auth = require("./auth.js");
 const assistantAPI = require('./assistant-api').createAssistantAPI({root: __dirname, pythonExe, ffbin, listSfx});
+const somAPI = require('./som-api').createSomAPI({root: __dirname, pythonExe, ffbin});
+// Claude pela assinatura, via CLIProxy local (o mesmo do Lumio). Opcional:
+// sem ele o AutoEdit escolhe destaques pelas regras.
+const claudeLocal = require('./claude-local').createClaudeLocal();
+const claudeAPI = require('./claude-local').createClaudeAPI(claudeLocal);
+const autoEditAPI = require('./autoedit-api').createAutoEditAPI({root: __dirname, pythonExe, claude: claudeLocal});
 
 const PORT = Number(process.env.PORT) || 3002;
 const CONFIG_PATH = path.join(__dirname, "public", "edit_config.json");
 const custos = require("./custos");
+// Cenas por IA no Higgsfield. A chave e "id:segredo" e mora com as outras
+// (klipe_settings.json, no perfil); o env fica para quem roda em servidor.
+const higgsfieldAPI = require("./higgsfield-api").createHiggsfieldAPI({
+  root: __dirname, ffbin,
+  obterChave: () => chave("higgsfield_key", "HF_CREDENTIALS") || (process.env.HF_KEY || "").trim(),
+  gravarChave: (v) => gravarAjustes({ higgsfield_key: v }),
+  registrarGasto: ({ modelo, segundos, usd, projeto }) =>
+    custos.registrar({ tipo: "higgsfield", modelo, segundos, usd, projeto }),
+});
 const PUBLIC_DIR = path.join(__dirname, "public");
 const ANALYZE_SCRIPT = path.join(__dirname, "analyze_styles.py");
 const PROJECTS_DIR = path.join(__dirname, "projects");
@@ -84,6 +99,7 @@ const PADRAO = {
   gemini_key: "",          // VEO + OMNI
   anthropic_key: "",       // direcao por IA
   pexels_key: "",          // busca de b-roll
+  higgsfield_key: "",      // cenas por IA (id:segredo do console.higgsfield.ai)
   veo_model: "veo-3.1-generate-preview",
   gpu: "auto",             // auto | sim | nao
   codec: "h264",           // h264 | h265 | av1
@@ -92,11 +108,6 @@ const PADRAO = {
   // porque o caminho vinha CRAVADO em cinco arquivos: noutra maquina o render
   // morria apontando pra uma pasta que a pessoa nunca viu.
   ffmpeg_path: "",
-  // Gerador de SFX: DESLIGADO por padrao. Ele mora fora do Klipe
-  // (ferramentas/gerador_sfx/), pesa GB em modelo e quase ninguem vai usar,
-  // porque som pronto ganha. Ligar e uma escolha, nao um estado inicial.
-  sfx_gerador: false,
-  sfx_python: "",          // python do ambiente separado; vazio = o mesmo do Klipe
   // Tarifas em US$ para o medidor de gasto. O Klipe conta os segundos com
   // exatidao; o PRECO do segundo muda com modelo, regiao e data, entao fica
   // aqui para voce conferir em ai.google.dev/pricing. Mostrar um valor errado
@@ -108,7 +119,7 @@ const PADRAO = {
 };
 
 // Nunca sai do servidor em texto claro: o GET devolve so `•••` + 4 digitos.
-const SEGREDOS = new Set(["gemini_key", "anthropic_key", "pexels_key"]);
+const SEGREDOS = new Set(["gemini_key", "anthropic_key", "pexels_key", "higgsfield_key"]);
 
 function lerAjustes() {
   let salvo = {};
@@ -124,6 +135,9 @@ function gravarAjustes(mudancas) {
     if (v === null || v === "" || v === PADRAO[k]) delete salvo[k];  // volta ao padrao
     else salvo[k] = v;
   }
+  // Instalacao nova ainda nao tem %LOCALAPPDATA%\Klipe: sem isto, a primeira
+  // chave salva morria em ENOENT.
+  fs.mkdirSync(AJUSTES_DIR, { recursive: true });
   fs.writeFileSync(AJUSTES_PATH, JSON.stringify(salvo, null, 2));
   return lerAjustes();
 }
@@ -184,7 +198,9 @@ function ffbin(nome) {
     const runtime = JSON.parse(fs.readFileSync(path.join(__dirname, '.klipe-runtime.json'), 'utf8').replace(/^\uFEFF/, ''));
     if (runtime[nome] && fs.existsSync(runtime[nome])) return runtime[nome];
   } catch {}
-  for (const dir of [FFMPEG_DIR, "C:\ffmpeg\bin"]) {
+  // Barra normal: com barra invertida simples o JS lia "C:" + form feed +
+  // "fmpeg" + backspace + "in", e esta pasta nunca era achada.
+  for (const dir of [FFMPEG_DIR, "C:/ffmpeg/bin"]) {
     for (const ext of [".exe", ""]) {
       const cand = path.join(dir, nome + ext);
       if (fs.existsSync(cand)) return cand;
@@ -198,16 +214,20 @@ function pythonExe() {
   if (escolhido) return escolhido;
 
   const lar = process.env.USERPROFILE || process.env.HOME || "";
-  const candidatos = [
-    path.join(lar, "anaconda3", "envs", "klipe", "python.exe"),
-    path.join(lar, "miniconda3", "envs", "klipe", "python.exe"),
-    path.join(lar, ".conda", "envs", "klipe", "python.exe"),
-  ];
+  const win = process.platform === "win32";
+  // o .venv que o instalador cria na propria pasta (tools/install-windows.ps1,
+  // mac/Instalar Klipe.command). No Windows ele vem DEPOIS do conda, pra nao
+  // trocar o Python de quem ja usava o ambiente `klipe`; no Mac vem primeiro.
+  const venv = path.join(__dirname, ".venv", win ? "Scripts/python.exe" : "bin/python");
+  const conda = ["anaconda3", "miniconda3", ".conda"].map(base =>
+    path.join(lar, base, "envs", "klipe", win ? "python.exe" : "bin/python"));
+  const candidatos = win ? [...conda, venv] : [venv, ...conda];
   for (const c of candidatos) if (fs.existsSync(c)) return c;
   // ultimo recurso: o que estiver no PATH. Se faltar dependencia, o script
   // reclama com nome de pacote — melhor que "arquivo nao encontrado" de um
   // caminho que so existia no computador de quem escreveu.
-  return "python";
+  // (no Mac o comando e python3: `python` nem existe sem instalar a parte)
+  return win ? "python" : "python3";
 }
 
 // ─── INSTRUCOES (os .md que dirigem a geracao) ──────────────────────────
@@ -284,15 +304,19 @@ function docRestaurar(rel) {
 // fontes) e o custo real, o desenho em si e barato.
 const MC_PORTA = Number(process.env.MOTIONCORE_PORT) || 3011;
 let _mcProc = null;
+let _mcPortaProc = null;
 let _mcStarting = null;
 let _mcReady = false;
-function _subirMotionCore() {
-  if (_mcReady && _mcProc && _mcProc.exitCode === null) return Promise.resolve();
+function _subirMotionCore(porta) {
+  if (_mcReady && _mcProc && _mcProc.exitCode === null && _mcPortaProc === porta) return Promise.resolve();
   if (_mcStarting) return _mcStarting;
+  // o nosso ainda de pe noutra porta: a porta mudou, ele nao serve mais
+  if (_mcProc && _mcProc.exitCode === null) try { _mcProc.kill(); } catch {}
   const py = pythonExe();
-  const proc = spawn(py, ["-m", "motioncore.preview_server", String(MC_PORTA)],
+  const proc = spawn(py, ["-m", "motioncore.preview_server", String(porta)],
                      { cwd: __dirname, stdio: ["ignore", "pipe", "pipe"] });
   _mcProc = proc;
+  _mcPortaProc = porta;
   _mcStarting = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("MotionCore demorou a iniciar")), 30000);
     const pronto = (d) => {
@@ -306,8 +330,9 @@ function _subirMotionCore() {
     proc.on("error", err => { clearTimeout(timer); reject(err); });
     proc.on("exit", c => {
       console.log(`[MotionCore] saiu (${c})`);
-      _mcReady = false;
-      if (_mcProc === proc) _mcProc = null;
+      // so o processo atual mexe no estado: o antigo, morto ao trocar de
+      // porta, sai depois que o novo ja esta de pe
+      if (_mcProc === proc) { _mcProc = null; _mcReady = false; }
       clearTimeout(timer);
       reject(new Error(`MotionCore saiu (${c}) antes de iniciar`));
     });
@@ -315,6 +340,10 @@ function _subirMotionCore() {
   return _mcStarting;
 }
 process.on("exit", () => { if (_mcProc) try { _mcProc.kill(); } catch {} });
+// A porta pedida pode estar com outro programa (o Cove usa a 3011): antes de
+// mandar o primeiro pedido, confere se quem responde e o MotionCore. Se nao
+// for, sobe o nosso numa porta livre e avisa no console. Ver motioncore-porta.js.
+const _mc = require("./motioncore-porta").criarPorta({ pedida: MC_PORTA, subir: _subirMotionCore });
 
 // Jobs do OMNI em andamento. TEM que viver aqui fora: o handler roda uma vez
 // por request, entao um Map declarado la dentro nasceria vazio no /status e
@@ -724,6 +753,10 @@ const server = http.createServer(comRede(async (req, res) => {
     return res.end(JSON.stringify({error: 'Atualizacao em andamento. Aguarde antes de editar ou renderizar.'}));
   }
   if (await assistantAPI(req, res, url, _projeto)) return;
+  if (await somAPI(req, res, url, _projeto)) return;
+  if (await claudeAPI(req, res, url)) return;
+  if (await autoEditAPI(req, res, url, _projeto)) return;
+  if (await higgsfieldAPI(req, res, url, _projeto)) return;
 
   // ─── Admin: CRUD de users ────────────────────────────────────────────
   if (url.pathname === "/api/admin/users" && req.method === "GET") {
@@ -813,7 +846,8 @@ const server = http.createServer(comRede(async (req, res) => {
     const acao = url.pathname.endsWith("detectar") ? "detectar" : "aplicar";
     const py = pythonExe();
     console.log(`[Cortes] ${acao}...`);
-    const child = spawn(py, ["cortes_track.py", acao], { cwd: __dirname });
+    // o config do projeto da aba: sem ele o script lia o global, de outro projeto
+    const child = spawn(py, ["cortes_track.py", acao, _configPath], { cwd: __dirname });
     let out = "", err = "";
     child.stdout.on("data", d => { out += d; });
     child.stderr.on("data", d => { err += d; });
@@ -1343,7 +1377,7 @@ const server = http.createServer(comRede(async (req, res) => {
   // tira fica preso ate o fim, entao a barra tem que perguntar por fora.
   if (url.pathname === "/api/preview/legenda/progresso" && req.method === "GET") {
     const job = encodeURIComponent(url.searchParams.get("job") || "");
-    require("http").get({ hostname: "127.0.0.1", port: MC_PORTA, path: `/progresso?job=${job}` },
+    require("http").get({ hostname: "127.0.0.1", port: _mc.porta, path: `/progresso?job=${job}` },
       (r) => {
         const p = [];
         r.on("data", (c) => p.push(c));
@@ -1363,11 +1397,14 @@ const server = http.createServer(comRede(async (req, res) => {
       && req.method === "POST") {
     const rotaMC = "/" + url.pathname.split("/").pop();
     const corpo = await readJsonBody(req) || {};
+    // o motor nao sabe qual projeto a aba abriu: o caminho vai daqui, e
+    // sempre daqui (o que o cliente mandar nesse campo e descartado)
+    corpo._config = _configPath;
     const pedir = () => new Promise((ok, no) => {
       const http2 = require("http");
       const dados = Buffer.from(JSON.stringify(corpo));
       const r = http2.request({
-        hostname: "127.0.0.1", port: MC_PORTA, path: rotaMC, method: "POST",
+        hostname: "127.0.0.1", port: _mc.porta, path: rotaMC, method: "POST",
         headers: { "Content-Type": "application/json", "Content-Length": dados.length },
       }, (resp) => {
         const p = [];
@@ -1376,7 +1413,11 @@ const server = http.createServer(comRede(async (req, res) => {
       });
       // assar um titulo pesado (sensoryStorm, 285 frames com scan line) leva
       // ~80s — o teto tem que caber nisso, senao o clipe morre no meio
-      r.setTimeout(["/clip", "/legenda"].includes(rotaMC) ? 300000 : 20000,
+      // O quadro parado de um efeito de video (style "efeito") analisa o
+      // trecho na primeira vez (rastreio, fundo limpo): pode passar de 20s
+      // enquanto o clipe assa junto. Estourar aqui fazia o proxy pedir DE NOVO,
+      // dobrando a carga. Titulo comum continua respondendo em milissegundos.
+      r.setTimeout(["/clip", "/legenda"].includes(rotaMC) ? 300000 : rotaMC === "/frame" ? 60000 : 20000,
                    () => r.destroy(new Error("MotionCore nao respondeu")));
       r.on("error", no);
       r.end(dados);
@@ -1384,10 +1425,20 @@ const server = http.createServer(comRede(async (req, res) => {
 
     try {
       let r;
+      await _mc.garantir();
       try {
         r = await pedir();
       } catch {
-        await _subirMotionCore();     // nao estava de pe — sobe e tenta de novo
+        // caiu: confere de novo quem esta na porta, sobe se preciso e tenta outra vez
+        _mc.esquecer();
+        await _mc.garantir();
+        r = await pedir();
+      }
+      // O MotionCore conhece todas as rotas que o editor pede; 404 aqui e
+      // outro programa que tomou a porta depois da conferencia.
+      if (r.status === 404) {
+        _mc.esquecer();
+        await _mc.garantir();
         r = await pedir();
       }
       res.writeHead(r.status, { "Content-Type": r.tipo || "application/octet-stream", "Cache-Control": "no-store" });
@@ -1406,85 +1457,6 @@ const server = http.createServer(comRede(async (req, res) => {
     try { const j = JSON.parse(fs.readFileSync(_tplPath, "utf8")); return Array.isArray(j) ? j : []; }
     catch { return []; }
   };
-
-  // ─── GERAR SFX ───────────────────────────────────────────────────────
-  // A ferramenta mora FORA (ferramentas/gerador_sfx/) e nao sabe que o Klipe
-  // existe. Aqui so ha o atalho, atras de um interruptor desligado por padrao.
-  const SFX_TOOL = path.resolve(__dirname, "..", "..", "..",
-                                "ferramentas", "gerador_sfx", "gerar_sfx.py");
-  const _sfxPy = () => (lerAjustes().sfx_python || "").trim() || pythonExe();
-
-  if (url.pathname === "/api/sfx/modelos" && req.method === "GET") {
-    const a = lerAjustes();
-    if (!fs.existsSync(SFX_TOOL)) {
-      res.writeHead(200, {"Content-Type":"application/json"});
-      return res.end(JSON.stringify({ erro: "ferramenta nao encontrada em " + SFX_TOOL }));
-    }
-    const p = spawn(_sfxPy(), [SFX_TOOL, "--custos"]);
-    let saida = "", erro = "";
-    p.stdout.on("data", d => saida += d);
-    p.stderr.on("data", d => erro += d);
-    p.on("error", (e) => {
-      res.writeHead(200, {"Content-Type":"application/json"});
-      res.end(JSON.stringify({ erro: e.message }));
-    });
-    p.on("close", () => {
-      if (res.headersSent) return;
-      res.writeHead(200, {"Content-Type":"application/json"});
-      try { res.end(JSON.stringify({ ligado: !!a.sfx_gerador, modelos: JSON.parse(saida) })); }
-      catch { res.end(JSON.stringify({ erro: (erro || "falhou").slice(-400) })); }
-    });
-    return;
-  }
-
-  if (url.pathname === "/api/sfx/gerar" && req.method === "POST") {
-    if (!lerAjustes().sfx_gerador) {
-      res.writeHead(200, {"Content-Type":"application/json"});
-      return res.end(JSON.stringify({ ok: false, erro: "o gerador esta desligado — ligue em Configuracoes > Sons" }));
-    }
-    const b = await readJsonBody(req) || {};
-    const texto = String(b.texto || "").trim();
-    if (!texto) {
-      res.writeHead(400, {"Content-Type":"application/json"});
-      return res.end(JSON.stringify({ ok: false, erro: "diga o som que voce quer" }));
-    }
-    // Nome versionado: gerar de novo com o mesmo texto tem que dar arquivo
-    // NOVO, senao o navegador serve a copia velha e parece que nao mudou.
-    const base = texto.normalize("NFD").replace(/[̀-ͯ]/g, "")
-                      .replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 40).toLowerCase() || "som";
-    const destino = path.join(PUBLIC_DIR, "sfx", "gerados", `${base}_${Date.now().toString(36)}.wav`);
-
-    // PROCESSO CURTO: carrega, gera e MORRE. `empty_cache()` devolve memoria
-    // ao alocador do torch, nao ao sistema — modelo residente ficaria com GB
-    // presos pra sempre. Processo que termina devolve tudo.
-    const p = spawn(_sfxPy(), [SFX_TOOL, texto, "--saida", destino,
-      "--modelo", ["pequeno", "grande"].includes(b.modelo) ? b.modelo : "pequeno",
-      "--segundos", String(Math.max(0.5, Math.min(47, Number(b.segundos) || 4)))]);
-    let saida = "", erro = "";
-    p.stdout.on("data", d => saida += d);
-    p.stderr.on("data", d => erro += d);
-    p.on("error", (e) => {
-      if (res.headersSent) return;
-      res.writeHead(200, {"Content-Type":"application/json"});
-      res.end(JSON.stringify({ ok: false, erro: e.message }));
-    });
-    p.on("close", () => {
-      if (res.headersSent) return;
-      res.writeHead(200, {"Content-Type":"application/json"});
-      let j = null;
-      try { j = JSON.parse(saida.trim().split("\n").pop()); } catch {}
-      if (j && j.ok) {
-        const rel = path.relative(PUBLIC_DIR, j.arquivo).replace(/\\/g, "/");
-        return res.end(JSON.stringify({ ...j, src: rel }));
-      }
-      // falha PREVISTA vem com causa e receita — repassar inteira, senao o
-      // corte abaixo joga fora justamente a explicacao
-      if (j) return res.end(JSON.stringify(j));
-      res.end(JSON.stringify({ ok: false, erro: (erro || saida || "falhou").slice(-600) }));
-    });
-    return;
-  }
-
 
   // Miniatura de um projeto: um quadro do video dele, cacheado.
   //

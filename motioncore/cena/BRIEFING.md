@@ -84,25 +84,23 @@ Numa edição com efeito sonoro, a ordem é sempre esta:
 ganha de som gerado em quase todo caso — textura, cauda, presença. Se existe um
 que serve, é ele.
 
-**2. Se não existe nada que sirva, gere.** O gerador vive fora do Klipe, em
-`ferramentas/gerador_sfx/`, e é chamado por Configurações › Sons. Peça o som
-pelo **contexto**, não pelo nome do arquivo: "porta de madeira rangendo
-devagar" rende mais que "porta". Ele faz efeitos curtos — até 11s no modelo
-pequeno.
+**2. Se não existe nada que sirva, gere.** Em **Áudio → Criar → Efeito** há 13
+sons sintetizados (whoosh, impacto, riser, bass drop, ambiente, glitch,
+coração…). Saem na hora, sem instalar nada, e a mesma variação repete o mesmo
+som. Servem para som **abstrato**: transição, impacto, textura, ambiente. Som
+do **mundo** (porta rangendo, passo no cascalho, vidro) o Klipe não gera:
+procure gravação.
 
-**3. Ouça antes de usar.** Gerador erra bastante. O botão existe para você
-julgar se serve, não para entrar direto na linha do tempo.
+**3. Ouça antes de usar.** O painel toca o som antes de ele entrar na linha do
+tempo, e só entra quando você aperta **Pôr na timeline**.
 
-Três coisas que decidem se isso ajuda ou atrapalha:
+Duas coisas que decidem se isso ajuda ou atrapalha:
 
-- **O gerador nasce desligado**, e continua desligado até alguém ligar. Ele
-  baixa gigabytes de modelo, e a maioria das edições não precisa dele.
 - **Duração de SFX se MEDE com `ffprobe`**, gerado ou não. Chutar o tamanho é
   como o som entra cortado ou some antes da hora.
 - **As categorias vazias são onde ele mais rende.** Hoje `ambience` está com
   zero arquivos, e `bass_drop`, `reverse` e `transition_sweep` com um cada.
-  Ambiente (sala, rua, carro, silêncio de estúdio) é justamente o que modelo
-  local faz bem e o que falta na biblioteca — comece por aí antes de tentar
+  São exatamente os que a síntese cobre — comece por aí antes de tentar
   substituir o que já existe.
 
 ## O que sai disso

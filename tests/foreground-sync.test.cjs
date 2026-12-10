@@ -42,8 +42,8 @@ test('outside foreground window cannot block drawing',()=>{
 });
 test('seek uses exact source time with foreground and preserves legacy offset otherwise',()=>{
   for(const foreground of [true,false]) {
-    const p={cfg:{fps:30,brolls:[{alpha:true,foreground,startSec:0,endSec:10}]},duracao:10,tocando:true,
-      video:{currentTime:0},desenhar(){},_redesenhar(){}};
+    const p=Object.assign(Object.create(scope.window.KlipePlayer.prototype),{cfg:{fps:30,brolls:[{alpha:true,foreground,startSec:0,endSec:10}]},duracao:10,tocando:true,
+      video:{currentTime:0},desenhar(){},_redesenhar(){}});
     scope.window.KlipePlayer.prototype.seek.call(p,3);
     assert.equal(p.video.currentTime,foreground?3:3+1/30);
   }
