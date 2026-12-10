@@ -36,6 +36,10 @@ def main():
                 'documentation': 'https://developers.google.com/edge/mediapipe/solutions/vision/image_segmenter',
                 'modelCard': 'https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf'}
     (folder / 'selfie_multiclass.source.json').write_text(json.dumps(metadata, indent=2), encoding='utf8')
+    # maos, gestos, corpo, rosto, objetos, recorte por ponto e sons (~44 MB, ver tools/mediapipe_modelos.py)
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import mediapipe_modelos
+    mediapipe_modelos.baixar(raiz=ROOT)
     print('Visao instalada em', env)
 
 

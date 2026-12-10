@@ -41,6 +41,14 @@ Multiclass diretamente do Google em `models/`. O ambiente principal de render
 nao muda. Para usar outro ambiente, defina `KLIPE_VISION_PYTHON`.
 Fonte do modelo e SHA-256 ficam em `models/selfie_multiclass.source.json`.
 
+O mesmo comando baixa os outros modelos oficiais do MediaPipe, cerca de 44 MB,
+em `models/mediapipe/`: maos e gestos, corpo, rosto e expressoes, objetos,
+recorte do objeto apontado e sons. A origem e o SHA-256 de cada um ficam em
+`models/mediapipe/origem.json`. Para ver o que tem e o que falta:
+`python tools/mediapipe_modelos.py --listar`. Quem usa esses modelos e o
+`skills/klipe-editor/scripts/rastreio.py` (guia em
+`skills/klipe-editor/references/mediapipe.md`).
+
 **Conferir rostos** amostra o video para sugerir uma faixa livre para os novos
 titulos. A deteccao pode falhar em perfis, oclusoes e imagens pequenas. Fotos,
 zooms e layouts complexos ainda precisam de conferencia visual.

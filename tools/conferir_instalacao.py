@@ -2,8 +2,9 @@
 """Confere, em poucos minutos, se ESTE Klipe edita e exporta nesta maquina.
 
 Monta um projeto de teste com um video sintetico (4 s, vertical, com som), dois
-itens `efeito` (um que le a pessoa e um que nao le), faz o recorte da pessoa
-pelo MediaPipe (se estiver instalado), valida o projeto, desenha um quadro e
+itens `efeito` (um que le a pessoa e um que nao le), faz o recorte da pessoa e
+roda os outros modelos do MediaPipe (maos, corpo, rosto, objetos e sons), se
+estiver instalado, valida o projeto, desenha um quadro e
 exporta pelo mesmo render do botao "Render Video". No fim apaga o projeto de
 teste (o MP4 fica na pasta temporaria, para conferir).
 
@@ -72,7 +73,7 @@ def main() -> int:
     proj.mkdir(parents=True)
     t0 = time.time()
     try:
-        etapa("1/6 video de teste (ffmpeg)")
+        etapa("1/7 video de teste (ffmpeg)")
         video = proj / "video.mp4"
         r = rodar([ffmpeg(), "-v", "error", "-y",
                    "-f", "lavfi", "-i", f"testsrc2=size=1080x1920:rate=30:duration={DUR}",
@@ -82,7 +83,7 @@ def main() -> int:
             return falhou("ffmpeg nao gerou o video de teste", r.stderr)
         print(f"ok: {ffmpeg()}")
 
-        etapa("2/6 projeto com dois efeitos")
+        etapa("2/7 projeto com dois efeitos")
         src = f"projects/{SLUG}/video.mp4"
         cfg = {
             "projectName": SLUG, "videoDuration": DUR, "fps": 30, "videoSrc": src,
@@ -101,7 +102,7 @@ def main() -> int:
         conf.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("ok")
 
-        etapa("3/6 recorte da pessoa (MediaPipe)")
+        etapa("3/7 recorte da pessoa (MediaPipe)")
         py_v = python_visao()
         if py_v:
             r = rodar([sys.executable, "skills/klipe-editor/scripts/recorte_pessoa.py", "gerar", str(conf),
@@ -112,13 +113,31 @@ def main() -> int:
         else:
             print("pulado: recorte nao instalado (.venv-vision); o efeito que le a pessoa desenha sem ela")
 
-        etapa("4/6 validar o projeto")
+        etapa("4/7 maos, corpo, rosto, objetos e sons (MediaPipe)")
+        if py_v:
+            r = rodar([sys.executable, "skills/klipe-editor/scripts/rastreio.py", "gerar", str(conf),
+                       "--python", py_v], 900)
+            if r.returncode or "AVISO: a analise de som falhou" in r.stdout:
+                return falhou("rastreio do MediaPipe", r.stdout + r.stderr)
+            indice = json.loads((proj / "assistant" / "rastreios.json").read_text(encoding="utf-8"))
+            if not indice.get("rastreios") or not indice.get("sons"):
+                return falhou("rastreio do MediaPipe", "o indice saiu sem rastreio ou sem sons")
+            ver = saida_dir / "pontos.jpg"
+            r = rodar([sys.executable, "skills/klipe-editor/scripts/rastreio.py", "ver", str(conf), "--em", "1.0",
+                       "--saida", str(ver)], 120)
+            if r.returncode or not ver.exists():
+                return falhou("quadro com os pontos", r.stdout + r.stderr)
+            print(f"ok: 6 modelos rodaram; quadro com os pontos em {ver}")
+        else:
+            print("pulado: MediaPipe nao instalado (.venv-vision)")
+
+        etapa("5/7 validar o projeto")
         r = rodar([sys.executable, "skills/klipe-editor/scripts/validate_project.py", str(conf)], 120)
         print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "")
         if r.returncode:
             return falhou("validacao do projeto", r.stdout + r.stderr)
 
-        etapa("5/6 desenhar um quadro com o efeito")
+        etapa("6/7 desenhar um quadro com o efeito")
         quadro = saida_dir / "quadro.jpg"
         r = rodar([sys.executable, "skills/klipe-editor/scripts/quadro_efeito.py", str(conf), "1.2", "2.8",
                    "--saida", str(quadro)], 300)
@@ -126,7 +145,7 @@ def main() -> int:
             return falhou("quadro do efeito", r.stdout + r.stderr)
         print(f"ok: {quadro}")
 
-        etapa("6/6 exportar (o mesmo render do botao Render Video)")
+        etapa("7/7 exportar (o mesmo render do botao Render Video)")
         r = rodar([sys.executable, "forge_render.py", "--config", str(conf), "--out", str(render),
                    "--encoder", "auto"], 900)
         if r.returncode or not render.exists():

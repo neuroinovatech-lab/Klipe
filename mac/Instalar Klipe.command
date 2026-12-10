@@ -7,7 +7,8 @@
 #   2. baixa o Klipe do GitHub para a pasta Klipe da sua pasta pessoal (~/Klipe)
 #      (numa reinstalacao, atualiza so o codigo: projetos e ajustes ficam)
 #   3. instala o que o editor e o motor de video usam
-#   4. instala o recorte da pessoa (MediaPipe): Remover fundo e efeitos
+#   4. instala o MediaPipe: recorte da pessoa, maos, gestos, corpo, rosto,
+#      objetos e sons (Remover fundo, efeitos e o que segue a mao)
 #   5. poe o icone "Klipe" na Mesa e abre o Klipe no navegador
 #
 #  Senha: so o Homebrew pede a SUA senha do Mac, e so na primeira vez. Ela e
@@ -116,21 +117,24 @@ fi
   || falha "os pacotes do Python instalaram, mas nao abrem."
 ok "motor de video"
 
-# ── 4. Recorte da pessoa (MediaPipe) ────────────────────────────────────────
-passo "4/5  Recorte da pessoa"
+# ── 4. MediaPipe: recorte da pessoa, maos, corpo, rosto, objetos e sons ─────
+passo "4/5  Recorte e rastreio (MediaPipe)"
 if [ "${KLIPE_SEM_RECORTE:-0}" = "1" ]; then
   echo "   pulado (KLIPE_SEM_RECORTE=1)"
 elif [ "$(uname -m)" != "arm64" ]; then
   # o MediaPipe nao publica versao para Mac com processador Intel
-  echo "   Este Mac e Intel: o recorte (MediaPipe) so existe para Mac com chip Apple (M1 em diante)."
-  echo "   O editor e o render funcionam; Remover fundo e os efeitos que recortam a pessoa, nao."
+  echo "   Este Mac e Intel: o MediaPipe so existe para Mac com chip Apple (M1 em diante)."
+  echo "   O editor e o render funcionam; o recorte da pessoa e o rastreio de maos, rosto e objetos, nao."
   echo "KLIPE_AVISO: RECORTE_INDISPONIVEL_INTEL"
 else
   .venv/bin/python tools/setup_assistant_vision.py > "$LOGS/instalar-recorte.log" 2>&1 \
-    || falha "a instalacao do recorte falhou. Veja $LOGS/instalar-recorte.log"
+    || falha "a instalacao do MediaPipe falhou. Veja $LOGS/instalar-recorte.log"
   .venv-vision/bin/python -c 'import mediapipe, cv2' \
-    || falha "o recorte instalou, mas nao abre."
-  ok "recorte da pessoa (MediaPipe)"
+    || falha "o MediaPipe instalou, mas nao abre."
+  if .venv/bin/python tools/mediapipe_modelos.py --listar | grep -q FALTA; then
+    falha "faltam modelos do MediaPipe. Veja $LOGS/instalar-recorte.log"
+  fi
+  ok "MediaPipe: recorte, maos, gestos, corpo, rosto, objetos e sons"
 fi
 
 # ── 5. Configuracao local, icone e abrir ────────────────────────────────────

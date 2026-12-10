@@ -23,6 +23,9 @@ e o projeto usa versionamento semântico quando uma versão é distribuída.
 - `skills/klipe-editor/scripts/quadro_efeito.py` mostra um instante com os efeitos e o recorte sobre magenta, com grade de coordenadas; o validador avisa efeito sem recorte e tipo inexistente; `CLAUDE.md` aponta o Claude Code para as regras e a skill
 - Remover fundo: limpeza opcional dos pedaços soltos de fundo (`islands` em `tools/assistant_vision.py`), desligada no painel e ligada no recorte dos efeitos
 - Instalação no Mac pelo Claude Code (`INSTALAR_COM_CLAUDE.md`) ou com dois cliques (`mac/Instalar Klipe.command`): Homebrew, Node 22, Python 3.11, FFmpeg, clone em `~/Klipe`, recorte MediaPipe e ícone na Mesa; `mac/abrir_klipe.sh` liga e abre; `tools/conferir_instalacao.py` confere edição, recorte e render; o GitHub Actions instala e exporta num Mac Apple Silicon a cada pull request
+- MediaPipe completo: além do recorte da pessoa, mãos (21 pontos e 7 gestos), corpo (33 pontos), rosto (pontos e 52 expressões), objetos (80 tipos), recorte do objeto apontado e sons (521 tipos), com os modelos oficiais do Google em `models/mediapipe/` (`tools/mediapipe_modelos.py`, baixados pelo instalador)
+- `skills/klipe-editor/scripts/rastreio.py`: analisa o vídeo, mostra os pontos no quadro como aparece na tela, faz um b-roll ou um PNG seguir um ponto (keyframes que respeitam o zoom e a transformação do vídeo) e lista gestos, expressões, objetos e sons no tempo; guia em `references/mediapipe.md`
+- Render no Mac e no Linux: o overlay dos títulos não quebra mais com "flush of closed file"
 - O servidor acha o `.venv` da própria pasta (no Mac, antes do conda); o aviso de atualização com dependências novas diz o que fazer no Mac
 - Identidade visual e documentação profissional do repositório
 - Templates de issues e pull requests

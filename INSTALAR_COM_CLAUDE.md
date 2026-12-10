@@ -28,9 +28,10 @@ ls -d ~/Klipe 2>/dev/null && for p in 3002 3003 3004 3005; do curl -s --max-time
 
 - Se não for Mac (`sw_vers` não existe), pare e diga que este instalador é só para Mac.
 - Se `uname -m` disser `x86_64`, o Mac é **Intel**. Explique antes de seguir: o Klipe edita
-  e exporta normalmente, mas o **recorte da pessoa** (Remover fundo e os efeitos que põem
-  coisas atrás dela) só existe para Mac com chip Apple (M1 em diante). Pergunte se quer
-  instalar mesmo assim.
+  e exporta normalmente, mas o **MediaPipe** só existe para Mac com chip Apple (M1 em
+  diante). Sem ele não há recorte da pessoa (Remover fundo e os efeitos que põem coisas
+  atrás dela) nem rastreio de mãos, rosto, corpo, objetos e sons. Pergunte se quer instalar
+  mesmo assim.
 - Se `~/Klipe` já existe, **o Klipe já está instalado**. Rodar o Passo 3 de novo atualiza
   e repara sem apagar nada.
 
@@ -76,8 +77,8 @@ cd ~/Klipe && .venv/bin/python tools/conferir_instalacao.py
 ```
 
 Leva de 1 a 5 minutos. Ele monta um projeto de teste com um vídeo sintético e dois
-efeitos, faz o recorte, desenha um quadro e exporta um vídeo, e depois apaga o projeto
-de teste. A última linha tem que ser `KLIPE_CONFERENCIA_OK`. Se vier
+efeitos, faz o recorte, roda os modelos do MediaPipe (mãos, corpo, rosto, objetos e
+sons), desenha um quadro e exporta um vídeo, e depois apaga o projeto de teste. A última linha tem que ser `KLIPE_CONFERENCIA_OK`. Se vier
 `KLIPE_CONFERENCIA_FALHA`, mostre a etapa à pessoa e consulte **Se der errado**.
 
 ## Passo 5: projetos que a pessoa recebeu (se houver)
@@ -105,7 +106,8 @@ Diga à pessoa, em poucas linhas:
 - **Para abrir:** o ícone **Klipe** na Mesa. Ele liga o Klipe e abre no navegador.
 - **Editar com o Claude:** no app do Claude, abra o Claude Code na pasta **Klipe** (a pasta
   `Klipe` dentro da pasta pessoal). Ali o Claude já sabe usar o Klipe: cortes, títulos,
-  efeitos, recorte e render. É só pedir.
+  efeitos, recorte, objetos que seguem a mão ou o rosto, gestos e sons, e render. É só
+  pedir.
 - **Atualizações:** no Klipe, **Configurações › Atualizações › Verificar atualizações**.
   Se o aviso disser que a versão também muda dependências, é só pedir ao Claude para rodar
   o Passo 3 deste guia de novo.

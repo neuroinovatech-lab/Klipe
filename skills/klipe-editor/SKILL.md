@@ -68,6 +68,19 @@ video; build a new type when the idea needs one. Read
 type, or fixing a cutout error the user points at ("background showing at
 2.1 s"): it has the cutout, retouch, frame-check, and new-type workflows.
 
+## Hands, Body, Face, Objects And Sounds
+
+Klipe runs MediaPipe locally. It knows where the hands are (fingertips
+included), plus 7 gestures, 33 body points, the face (eyes, mouth, brows) with
+52 expressions, 80 object types, and 521 sound types. It can also cut the
+object under a point out of a frame.
+`skills/klipe-editor/scripts/rastreio.py` analyzes a project once, shows
+the points on the real screen frame, makes any b-roll or PNG follow a point
+(keyframes that survive zoom), and lists gestures, expressions, objects and
+sounds over time. These are senses, not effects to sprinkle on: use them when
+the edit needs to know where or when something is. Read
+[references/mediapipe.md](references/mediapipe.md) first.
+
 ## Project Integrity
 
 - A project is isolated by slug. Never write one project's config or media into
