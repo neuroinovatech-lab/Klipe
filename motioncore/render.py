@@ -159,7 +159,10 @@ def render_title_mov(title: dict, out_path: str | Path, width: int, height: int,
             bytes_ant = buf.tobytes()
             sig_ant = sig
             proc.stdin.write(bytes_ant)
-        proc.stdin.close()
+        # NAO fechar o stdin aqui: o communicate() abaixo fecha. No Mac e no
+        # Linux ele faz flush() do stdin antes, e com o stdin ja fechado isso
+        # e "ValueError: flush of closed file" (no Windows o caminho e outro
+        # e o erro nao aparecia). Pego no GitHub Actions, num Mac.
     except BrokenPipeError:
         pass
     except Exception:
