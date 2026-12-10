@@ -26,6 +26,7 @@ e o projeto usa versionamento semântico quando uma versão é distribuída.
 - MediaPipe completo: além do recorte da pessoa, mãos (21 pontos e 7 gestos), corpo (33 pontos), rosto (pontos e 52 expressões), objetos (80 tipos), recorte do objeto apontado e sons (521 tipos), com os modelos oficiais do Google em `models/mediapipe/` (`tools/mediapipe_modelos.py`, baixados pelo instalador)
 - `skills/klipe-editor/scripts/rastreio.py`: analisa o vídeo, mostra os pontos no quadro como aparece na tela, faz um b-roll ou um PNG seguir um ponto (keyframes que respeitam o zoom e a transformação do vídeo) e lista gestos, expressões, objetos e sons no tempo; guia em `references/mediapipe.md`
 - Render no Mac e no Linux: o overlay dos títulos não quebra mais com "flush of closed file"
+- Demonstração dos 16 efeitos num vídeo seu: `tools/demo_efeitos.py --video <arquivo> --renderizar` monta o projeto, recorta a pessoa, desenha uma folha com um quadro de cada efeito e exporta; `TESTAR_EFEITOS_COM_CLAUDE.md` guia o Claude Code do Mac pelo teste
 - O servidor acha o `.venv` da própria pasta (no Mac, antes do conda); o aviso de atualização com dependências novas diz o que fazer no Mac
 - Identidade visual e documentação profissional do repositório
 - Templates de issues e pull requests
