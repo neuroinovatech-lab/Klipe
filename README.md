@@ -144,6 +144,10 @@ cliques. Ele instala o que falta pelo Homebrew, baixa o Klipe em `~/Klipe` e põ
 ícone **Klipe** na Mesa. O render usa x264 quando não há placa NVIDIA. O recorte da
 pessoa (MediaPipe) exige Mac com chip Apple.
 
+Para ver os 16 efeitos de vídeo num vídeo seu: *"Teste os efeitos do Klipe neste Mac.
+Rode `curl -fsSL https://raw.githubusercontent.com/neuroinovatech-lab/Klipe/main/TESTAR_EFEITOS_COM_CLAUDE.md`,
+leia o guia inteiro e siga à risca."*
+
 ### Execução manual
 
 ```bash
