@@ -17,7 +17,7 @@ permissions:
 jobs:
   instalar:
     name: Instalar e exportar no Mac (Apple Silicon)
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 75
     steps:
       - name: Baixar código
