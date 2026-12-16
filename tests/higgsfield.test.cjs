@@ -43,8 +43,8 @@ async function higgsfieldFalso({roteiro = {}, statusUrl} = {}) {
     if (!autorizado) return json(401, {detail: 'Invalid credentials'});
     if (u.pathname.startsWith('/estimate/')) return json(200, {usd: '0.25'});
     if (u.pathname === '/files/generate-upload-url')
-      return json(200, {public_url: `${base}/pub/q${++subidos}.jpg`, upload_url: `${base}/upload/q${subidos}?sig=1`, content_type: 'image/jpeg',
-        upload_headers: {'Content-Type': 'image/jpeg', 'x-amz-acl': 'private'}});
+      return json(200, {public_url: `${base}/pub/q${++subidos}.${entrada.corpo.content_type==='audio/wav'?'wav':'jpg'}`, upload_url: `${base}/upload/q${subidos}?sig=1`, content_type: entrada.corpo.content_type,
+        upload_headers: {'Content-Type': entrada.corpo.content_type, 'x-amz-acl': 'private'}});
     let m = /^\/requests\/([^/]+)\/status$/.exec(u.pathname);
     if (m) {
       const passos = roteiro[m[1]] || [{status: 'queued'}];
@@ -280,6 +280,32 @@ test('pessoa em cena nova: sem confirmacao nada sobe; com ela, cada quadro sobe 
     const gerado = hf.log.find(e => e.rota === '/bytedance/seedance-2.5/reference-to-video');
     assert.deepEqual(gerado.corpo, orcado.corpo);
   } finally { await k.fechar(); await hf.fechar(); }
+});
+
+test('avatar com foto e fala: valida antes do upload, separa voz e imagem, protege orçamento',async()=>{
+  const hf=await higgsfieldFalso(), k=await klipe(raizFalsa(),hf.base,{chave:CHAVE});
+  try{
+    const wav=Buffer.alloc(44+48000*5);
+    wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+    wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);
+    wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
+    const foto=Buffer.concat([Buffer.from([255,216]),Buffer.alloc(152),Buffer.from([255,217])]).toString('base64');
+    const campos={prompt:'teste',foto,voz:wav.toString('base64'),duration:5,audio:true,autorizado:true,autorizouVoz:true};
+    const estimar=extra=>k.pedir('/api/higgsfield/estimar',{modelo:'seedance-pessoa',campos:{...campos,...extra}});
+    for(const extra of [{autorizado:false},{autorizouVoz:false},{duration:4},{voz:'bad'},{foto:'bad'}])
+      assert.equal((await estimar(extra)).status,400);
+    assert.equal(hf.log.length,0);
+    const est=await estimar({});
+    assert.equal(est.status,200);assert.equal(est.data.corpo.audio_urls,undefined);
+    assert.deepEqual(hf.log.filter(r=>r.metodo==='PUT').map(r=>[r.tipo,r.auth]),[['image/jpeg',null],['audio/wav',null]]);
+    assert.deepEqual(k.quadros,[]);
+    const corpo=hf.log.at(-1).corpo;
+    assert.deepEqual(corpo.audio_urls,[hf.base+'/pub/q2.wav']);assert.deepEqual(corpo.image_urls,[hf.base+'/pub/q1.jpg']);
+    assert.equal(corpo.generate_audio,true);assert.equal(k.gastos.length,0);
+    const res=await k.pedir('/api/higgsfield/gerar',{preparo:est.data.preparo,usd:est.data.usd});
+    assert.equal(res.status,202);assert.equal(res.data.pessoa.autorizouVoz,true);
+    assert.deepEqual(hf.log.find(e=>e.rota==='/bytedance/seedance-2.5/reference-to-video').corpo,corpo);
+  }finally{await k.fechar();await hf.fechar();}
 });
 
 test('status_url de outro servidor nao recebe a chave', async () => {

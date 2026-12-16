@@ -30,6 +30,26 @@ continua sendo o MotionCore; os projetos e suas ferramentas nao mudaram.
 
 Nao edite o mesmo projeto em duas janelas ao mesmo tempo.
 
+### Prévia em 4K e edição leve
+
+Na barra de **Edição** e **Revisão**, use **Prévia**. A escolha vale para
+este Desktop e não muda a resolução salva nem a exportação.
+
+- **Automático** ajusta o monitor a 720p ou 1080p conforme o tamanho da janela.
+- **4K · UHD**, **2K · QHD**, **1080p** e **720p** limitam o desenho do monitor.
+  O número ao lado mostra a resolução efetiva, respeitando o formato do projeto.
+  Por exemplo, uma timeline Full HD continua em 1920 × 1080 ao escolher 4K.
+- Em um projeto 4K, escolha **1080p** e clique em **Gerar proxy** para
+  decodificar uma cópia menor do vídeo principal. Aguarde aparecer **Proxy 1080p**.
+  **Usar original** volta à fonte do projeto. B-rolls e títulos são independentes.
+  O modo Automático reutiliza o proxy de 1080p, quando disponível.
+- A cópia fica em `public/.preview_cache/proxy` e ocupa espaço local.
+  Se o Desktop não conseguir decodificar a fonte, tenta criar uma cópia compatível.
+  Com o aplicativo fechado, as cópias podem ser apagadas e geradas novamente.
+- O render lê a mídia principal cadastrada. Para entregar em 4K real,
+  importe a gravação original em um projeto 4K. Uma montagem já convertida
+  para Full HD não se reconecta sozinha aos brutos da câmera.
+
 O tamanho minimo da janela Desktop e 960 x 640.
 Ainda nao ha paineis destacaveis para outro monitor.
 

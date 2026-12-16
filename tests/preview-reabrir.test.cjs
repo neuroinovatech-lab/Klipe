@@ -131,6 +131,43 @@ const escopo = { window: {}, setTimeout() {} };
 vm.runInNewContext(fontePlayer, escopo);
 const KlipePlayer = escopo.window.KlipePlayer;
 
+test('cartão entra antes do carimbo mesmo quando a timeline entrega as pistas invertidas', () => {
+  const titles = [
+    {id:'carimbo', startSec:88.83875, endSec:91.216125},
+    {id:'cartao', startSec:84.501, endSec:91.216125},
+    {id:'borda', startSec:84.501, endSec:91.216125},
+  ];
+  const draw = [];
+  const player = Object.assign(Object.create(KlipePlayer.prototype), {
+    cfg:{titles}, t:89.2, gl:{clearColor(){},clear(){}}, _tituloPronto:new Map(),
+    _tocarAudios(){}, _pedirTitulo(){return {};}, _pedirQuadroTitulo(){return {bitmap:{}};},
+    _camada(id){draw.push(id);}, _anteciparCenas(){}, _pedirOverlay(){}, _velhos:new Map()
+  });
+  player.desenhar();
+  assert.deepEqual(draw,['tcartao','tborda','tcarimbo']);
+  assert.equal(titles[0].id,'carimbo');
+  draw.length=0;
+  player.t=88;
+  player.desenhar();
+  assert.deepEqual(draw,['tcartao','tborda']);
+});
+
+test('Play após seek: a chegada do quadro não pausa nem silencia o vídeo principal', async () => {
+  let entregar;
+  const video = {
+    muted: true, pausas: 0, play() {}, pause() { this.pausas++; },
+    requestVideoFrameCallback(fn) { entregar = fn; },
+  };
+  const p = Object.assign(Object.create(KlipePlayer.prototype), {video, tocando:false});
+  const busca = p._cutucar(video, 12);
+  video.muted = false;
+  p.tocando = true;
+  entregar(0, {mediaTime:12});
+  await busca;
+  assert.equal(video.pausas, 0);
+  assert.equal(video.muted, false);
+});
+
 function jogador({ brolls = [] } = {}) {
   const video = {
     _t: 0, buscas: [],
@@ -353,4 +390,38 @@ test('b-roll com src novo e mesmo id ganha um <video> novo', () => {
   assert.equal(p._brolls.get(clipe.id), v2);
   assert.equal(p._brolls.size, 1);
   assert.ok(v1.pausado && v1.removido && v1.src === '', 'o elemento velho é descartado');
+});
+
+test('janela da câmera em 23,976 fps não busca o primeiro quadro da próxima cena',async()=>{
+  const {p,video,aquecimentos}=jogador();
+  const fps=p.cfg.fps=24000/1001;
+  p.cfg.videoClips=[{endSec:873/fps},{startSec:873/fps}];
+  p.seek(872/fps);
+  assert.equal(Math.floor(video.currentTime*fps),872);
+  aquecimentos[0].acabar(1/fps);
+  await depois();
+  assert.equal(Math.floor(video.currentTime*fps),872);
+  p.tocando=true;
+  p.t=873.1/fps;
+  p._quadro={video,time:872/fps};
+  assert.ok(p._tempoDoQuadro()<873/fps);
+  p._quadro={video,time:873/fps};
+  assert.ok(p._tempoDoQuadro()>=873/fps);
+  p._quadro={video:{},time:872/fps};
+  assert.equal(p._tempoDoQuadro(),p.t);
+});
+
+test('apoio é pedido antes do corte e não usa a imagem antiga durante a busca',()=>{
+  const {p}=jogador({brolls:[{src:'a',startSec:10,endSec:14},{src:'b',startSec:20,endSec:24}]});
+  const requests=[];
+  const v={readyState:4,currentTime:2,paused:true,addEventListener(){}};
+  p._pedirBroll=b=>{requests.push(b.src);return v;};
+  p._anteciparApoios(8);
+  assert.deepEqual(requests,['a']);
+  assert.equal(p._sincronizarApoio(v,0,1),false);
+  assert.equal(v.currentTime,0);
+  v.seeking=true;
+  assert.equal(p._sincronizarApoio(v,0,1),false);
+  v.seeking=false;
+  assert.equal(p._sincronizarApoio(v,0,1),true);
 });

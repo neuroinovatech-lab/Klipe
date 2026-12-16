@@ -200,9 +200,27 @@ function mensagemErro(status, d, txt) {
   return `Higgsfield respondeu HTTP ${status}. ${det}`.trim();
 }
 
-async function readBody(req) {
+// O navegador normaliza a imagem e a fala antes de solicitar um orçamento.
+function referencia(valor, voz, duracao) {
+  if (valor == null) return null;
+  if (typeof valor !== 'string' || !valor || valor.length > (voz ? 2000000 : 4200000))
+    throw Error('Referência inválida ou muito grande.');
+  const b = Buffer.from(valor, 'base64');
+  if (!voz) {
+    if (b.length < 100 || b.readUInt16BE(0)!==0xffd8 || b.readUInt16BE(b.length-2)!==0xffd9)
+      throw Error('Foto inválida.');
+  } else {
+    if (b.length<=44 || b.toString('ascii',0,4)!=='RIFF' || b.toString('ascii',8,16)!=='WAVEfmt ' ||
+        b.readUInt32LE(16)!==16 || b.readUInt16LE(20)!==1 || b.readUInt16LE(22)!==1 ||
+        b.readUInt32LE(24)!==24000 || b.readUInt16LE(34)!==16 || b.toString('ascii',36,40)!=='data' ||
+        b.readUInt32LE(40)!==b.length-44 || (b.length-44)%2) throw Error('Fala inválida.');
+    if ((b.length-44)/48000>duracao) throw Error('Aumente a duração para incluir toda a fala.');
+  }
+  return b;
+}
+async function readBody(req, limite=1e6) {
   let size = 0; const chunks = [];
-  for await (const c of req) { size += c.length; if (size > 1e6) throw Error('Pedido grande demais.'); chunks.push(c); }
+  for await (const c of req) { size += c.length; if (size > limite) throw Error('Pedido grande demais.'); chunks.push(c); }
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
 
@@ -260,7 +278,7 @@ function createHiggsfieldAPI({root, ffbin, obterChave, gravarChave, registrarGas
     const src = cfg.videoSrc;
     if (typeof src !== 'string' || !src || src.includes('\0') || path.isAbsolute(src) || src.includes('\\'))
       throw Error('O projeto não tem vídeo principal.');
-    const raiz = path.join(publicDir, 'projects');
+    const raiz = path.join(publicDir, 'projects', slug);
     const abs = path.resolve(publicDir, src);
     if (!abs.startsWith(raiz + path.sep) || !fs.existsSync(abs)) throw Error('Vídeo principal não encontrado.');
     const real = fs.realpathSync(abs);
@@ -290,11 +308,11 @@ function createHiggsfieldAPI({root, ffbin, obterChave, gravarChave, registrarGas
 
   // Envio em duas etapas (docs: concepts/file-uploads). O PUT vai para a URL
   // assinada SEM a chave do Higgsfield.
-  async function subirQuadro(jpg) {
-    const u = await hf('POST', '/files/generate-upload-url', {content_type: 'image/jpeg'});
+  async function subirQuadro(jpg, tipo='image/jpeg') {
+    const u = await hf('POST', '/files/generate-upload-url', {content_type: tipo});
     if (!u.upload_url || !u.public_url) throw Error('O Higgsfield não devolveu onde enviar o quadro.');
     const headers = {...(u.upload_headers || {})};
-    if (!Object.keys(headers).some(h => h.toLowerCase() === 'content-type')) headers['Content-Type'] = u.content_type || 'image/jpeg';
+    if (!Object.keys(headers).some(h => h.toLowerCase() === 'content-type')) headers['Content-Type'] = u.content_type || tipo;
     let r;
     try { r = await fetchFn(u.upload_url, {method: 'PUT', headers, body: jpg, signal: AbortSignal.timeout(120000)}); }
     catch (e) { throw Error('Envio do quadro falhou (' + e.message + ').'); }
@@ -343,6 +361,19 @@ function createHiggsfieldAPI({root, ffbin, obterChave, gravarChave, registrarGas
 
   // O video ja foi pago quando chega aqui: tenta baixar algumas vezes antes
   // de desistir, e mesmo desistindo guarda o endereco para "baixar de novo".
+  async function extrairSom(abs, rel) {
+    const audioSrc=rel.replace(/\.mp4$/, '.m4a');
+    const saida=path.join(publicDir,audioSrc);
+    const ok=await new Promise(resolve=>{
+      const proc=spawn(ffbin('ffmpeg'),['-nostdin','-v','error','-y','-i',abs,'-map','0:a:0','-vn','-c:a','aac','-b:a','192k',saida],
+        {windowsHide:true,stdio:'ignore',timeout:45000});
+      proc.on('error',()=>resolve(false));
+      proc.on('close',code=>resolve(code===0));
+    });
+    if(ok) return audioSrc;
+    fs.rmSync(saida,{force:true});
+    return null;
+  }
   async function baixar(j) {
     mudar(j, 'baixando');
     const nome = `higgsfield-${j.modelo}-${crypto.randomUUID().slice(0, 8)}.mp4`;
@@ -359,7 +390,8 @@ function createHiggsfieldAPI({root, ffbin, obterChave, gravarChave, registrarGas
         if (fs.statSync(tmp).size < 1000) throw Error('arquivo vazio');
         fs.renameSync(tmp, abs);
         const d = await duracao(abs);
-        mudar(j, 'pronto', {src: rel, baseDurationSec: d || j.corpo.duration, erro: undefined});
+        const audioSrc=(j.corpo.generate_audio || j.corpo.sound==='on') ? await extrairSom(abs,rel).catch(()=>null) : undefined;
+        mudar(j, 'pronto', {src: rel, audioSrc, baseDurationSec: d || j.corpo.duration, erro: undefined});
         console.log(`[Higgsfield] salvo: ${rel}`);
         return;
       } catch (e) { ultimo = e; fs.rmSync(tmp, {force: true}); }
@@ -456,23 +488,33 @@ function createHiggsfieldAPI({root, ffbin, obterChave, gravarChave, registrarGas
         send(200, publico(j)); return true;
       }
       if (req.method !== 'POST') { send(405, {error: 'Método não permitido.'}); return true; }
-      const body = await readBody(req);
+      const body = await readBody(req, url.pathname==='/api/higgsfield/estimar'?6500000:1e6);
 
       if (url.pathname === '/api/higgsfield/estimar') {
         if (!k) throw Error(SEM_CHAVE);
         const modelo = String(body.modelo || '');
         const campos = body.campos && typeof body.campos === 'object' ? body.campos : {};
         const pessoa = MODELOS[modelo] && MODELOS[modelo].quadro === 'pessoa';
-        const tempos = pessoa ? temposDaPessoa(modelo, campos) : null;
+        const foto = referencia(campos.foto, false);
+        if (foto && !precisaQuadro(modelo,campos)) throw Error('Esse modelo não usa a foto selecionada.');
+        if (foto && campos.autorizado!==true) throw Error('Confirme o uso autorizado da imagem.');
+        const tempos = pessoa ? (foto ? [] : temposDaPessoa(modelo, campos)) : null;
         // valida tudo antes de subir quadro: erro de digitacao nao custa envio
-        montarPedido(modelo, campos, pessoa ? tempos.map(() => 'https://quadro.invalid/x.jpg') : 'https://quadro.invalid/x.jpg');
+        const validado = montarPedido(modelo, campos, pessoa ? ['https://quadro.invalid/x.jpg'] : 'https://quadro.invalid/x.jpg');
+        const voz=referencia(campos.voz,true,validado.corpo.duration);
+        if (voz && (!pessoa || campos.autorizouVoz!==true || campos.audio!==true))
+          throw Error('Use o modo Avatar e confirme a autorização da voz.');
         const extrair = extrairQuadro || quadro;
         let imagem = null;
-        if (pessoa) {
+        if (foto) {
+          const urlFoto=await subirQuadro(foto);
+          imagem=pessoa?[urlFoto]:urlFoto;
+        } else if (pessoa) {
           imagem = [];
           for (const t of tempos) imagem.push(await subirQuadro(await extrair(slug, t)));
         } else if (precisaQuadro(modelo, campos)) imagem = await subirQuadro(await extrair(slug, body.t));
         const {endpoint, corpo} = montarPedido(modelo, campos, imagem);
+        if (voz) corpo.audio_urls=[await subirQuadro(voz,'audio/wav')];
         const usd = await estimar(endpoint, corpo);
         const agora = Date.now();
         for (const [id, p] of preparos) if (agora - p.criado > 30 * 60000) preparos.delete(id);
@@ -480,8 +522,8 @@ function createHiggsfieldAPI({root, ffbin, obterChave, gravarChave, registrarGas
         preparos.set(id, {id, slug, modelo, endpoint, corpo, usd, criado: agora,
           t: imagem && !pessoa ? Number(body.t) : null,
           // quem confirmou a autorizacao, e de quais quadros saiu a pessoa: fica no pedido anotado
-          pessoa: pessoa ? {tempos, autorizado: true} : undefined});
-        send(200, {preparo: id, usd, corpo: {...corpo, image_url: undefined, image_urls: undefined}});
+          pessoa: pessoa || foto ? {tempos, autorizado:true, ...(foto?{foto:true}:{}), ...(voz?{autorizouVoz:true}:{})} : undefined});
+        send(200, {preparo: id, usd, corpo: {...corpo, image_url: undefined, image_urls: undefined, audio_urls:undefined}});
         return true;
       }
 

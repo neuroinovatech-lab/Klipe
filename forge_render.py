@@ -491,18 +491,24 @@ def ensure_individual_titles(cfg, force=False, max_workers=4):
         except Exception:
             return False
 
+    # Verificar cada arquivo uma vez, com concorrência limitada e ordem estável.
+    from concurrent.futures import ThreadPoolExecutor
+    hashes = [title_hash({k:v for k,v in t.items() if k not in TRANSFORMS_COMPOSICAO},
+                         w, h, fps, vd) for t in titles]
+    candidatos = list(dict.fromkeys(cache_dir / f"{key}.mov" for key in hashes))
+    presentes = [] if force else [p for p in candidatos if p.is_file() and p.stat().st_size > 1000]
+    if len(presentes) > 1:
+        with ThreadPoolExecutor(max_workers=max(1, min(4, max_workers))) as pool:
+            validos = {p for p, ok in zip(presentes, pool.map(_mov_ok, presentes)) if ok}
+    else:
+        validos = {p for p in presentes if _mov_ok(p)}
     results = []  # (path, startSec, endSec)
     todo = []
     vistos = set()   # hashes ja enfileirados
     pendentes = []   # (title, hash, path) — titles cujo MOV ainda vai ser gerado
-    for t in titles:
-        # o hash ignora as transformacoes de composicao: mover/escalar um
-        # titulo NAO pode invalidar o MOV assado — era isso que fazia um
-        # ajuste de 1px custar um re-render
-        t_bake = {k: v for k, v in t.items() if k not in TRANSFORMS_COMPOSICAO}
-        h_str = title_hash(t_bake, w, h, fps, vd)
+    for t, h_str in zip(titles, hashes):
         out = cache_dir / f"{h_str}.mov"
-        if not force and out.exists() and out.stat().st_size > 1000 and _mov_ok(out):
+        if out in validos:
             results.append((out, float(t["startSec"]), float(t["endSec"]), _transform_de(t)))
             continue
         # DEDUPE POR HASH: com hash independente de posicao, titles identicos
@@ -655,7 +661,8 @@ def stems_hash(cfg):
         # Invalida stems antigos quando a matematica do mixer muda. Sem essa
         # versao, corrigir volume/fade no codigo continuava reutilizando o WAV
         # produzido pela implementacao anterior.
-        "mixVersion": 2,
+        "mixVersion": 3,
+        "source": cfg.get("videoSrc"),
         "sfx": cfg.get("sfx", []),
         "music": cfg.get("musicTracks", []),
         "duration": cfg.get("videoDuration"),
@@ -664,6 +671,31 @@ def stems_hash(cfg):
                    for v in cfg.get("videoClips", [])],
     }
     return hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def comando_compacto(cmd):
+    """No Windows, escolha como cwd a pasta com mais entradas repetidas."""
+    from collections import Counter
+    entradas = [i+1 for i, arg in enumerate(cmd[:-1]) if arg == "-i" and Path(cmd[i+1]).is_absolute()]
+    if not entradas:
+        return cmd, None
+    base = Counter(Path(cmd[i]).parent for i in entradas).most_common(1)[0][0]
+    curto = list(cmd)
+    if Path(cmd[0]).parent != Path(".") and not Path(cmd[0]).is_absolute():
+        curto[0] = str(Path(cmd[0]).resolve())
+    for i in entradas:
+        path = Path(cmd[i])
+        if path.parent == base:
+            curto[i] = "./" + path.name
+    return curto, base
+
+
+def rodar_ffmpeg(cmd, **kwargs):
+    if os.name == "nt" and len(cmd) > 100 and len(subprocess.list2cmdline(cmd).encode("utf-16le")) > 60000:
+        cmd, base = comando_compacto(cmd)
+        log(f"  FFmpeg compacto: {len(subprocess.list2cmdline(cmd))} caracteres")
+        return subprocess.run(cmd, cwd=base, **kwargs)
+    return subprocess.run(cmd, **kwargs)
 
 
 def ensure_audio_stems(cfg, project_dir):
@@ -805,7 +837,7 @@ def ensure_audio_stems(cfg, project_dir):
             sfx_filter = ";".join(filters) + f";{mix_inputs}amix=inputs={len(filters)}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur={total_dur},atrim=end={total_dur}[mix]"
             fc_file = project_dir / ".sfx_filter.txt"
             fc_file.write_text(sfx_filter, encoding="utf-8")
-            subprocess.run([FFMPEG_EXTERNAL, "-y", "-hide_banner", "-loglevel", "error",
+            rodar_ffmpeg([FFMPEG_EXTERNAL, "-y", "-hide_banner", "-loglevel", "error",
                 *inputs, "-/filter_complex", str(fc_file), "-map", "[mix]",
                 "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(sfx_out)], check=True)
             fc_file.unlink(missing_ok=True)
@@ -861,7 +893,7 @@ def ensure_audio_stems(cfg, project_dir):
             inputs = []
             for s in snippets: inputs += ["-i", s]
             mix_filter = f"amix=inputs={len(snippets)}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur={total_dur}"
-            subprocess.run([FFMPEG_EXTERNAL, "-y", "-hide_banner", "-loglevel", "error",
+            rodar_ffmpeg([FFMPEG_EXTERNAL, "-y", "-hide_banner", "-loglevel", "error",
                 *inputs, "-filter_complex", mix_filter,
                 "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", "-t", str(total_dur),
                 str(music_out)], check=True)
@@ -1260,10 +1292,18 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
     color_chain = build_color_correction_chain(cfg)
 
     # 2. Zoom dinamico
-    zoom_expr, origin_y_expr = build_zoom_expression(cfg)
+    from motioncore.camera_grade import grade_filters, framing_filter
+    legacy = [z for z in cfg.get('zooms',[]) if z.get('direction') != 'framing']
+    zoom_expr, origin_y_expr = build_zoom_expression(dict(cfg,zooms=legacy))
+    framing = framing_filter(cfg, W, H)
+    camera = grade_filters(cfg, PUBLIC)
 
     # Combina aspect + color + zoom em uma chain
     src_chain_parts = [aspect_chain]
+    if framing:
+        src_chain_parts.append(framing)
+    if camera:
+        src_chain_parts.append(camera)
     if color_chain:
         src_chain_parts.append(color_chain)
     if zoom_expr:
@@ -1379,7 +1419,7 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
         next_label = f"v_after_b{i}"
         ox, oy = broll_pos[i] if i < len(broll_pos) else (0, 0)
         parts.append(
-            f"[{cur_label}][b{i}]overlay={ox}:{oy}:enable='between(t,{start},{end})':"
+            f"[{cur_label}][b{i}]overlay={ox}:{oy}:enable='gte(t+0.0000001,{start})*lt(t+0.0000001,{end})':"
             f"format=auto[{next_label}]"
         )
         cur_label = next_label
@@ -1394,7 +1434,7 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
         parts.append(f"[v_with_brolls]copy[vout]")
     elif titles_indiv:
         # PER-TITLE: cada title eh input separado com -itsoffset, sequential overlay
-        # com enable=between(t,startSec,endSec) — fora desse range, alpha do MOV ja eh 0
+        # com intervalo [startSec, endSec), para não repetir o último quadro na emenda
         # mas enable acelera (skip frames inteiros).
         cur = "v_with_brolls"
         for k, item in enumerate(titles_indiv):
@@ -1426,11 +1466,14 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
                 # posY positivo SOBE (convencao do painel), overlay y desce
                 parts.append(
                     f"[{cur}][tt{k}]overlay=x=(W-w)/2{px:+g}:y=(H-h)/2{-py:+g}"
-                    f":enable='between(t,{s_sec},{e_sec})':format=auto[{nxt}]"
+                    f":enable='gte(t+0.0000001,{s_sec})*lt(t+0.0000001,{e_sec})':format=auto[{nxt}]"
                 )
+            elif len(item)>5:
+                ativo="+".join(f"gte(t+0.0000001,{a})*lt(t+0.0000001,{b})" for a,b in item[5])
+                parts.append(f"[{cur}][{in_idx}:v]overlay=0:0:enable='{ativo}':format=auto[{nxt}]")
             else:
                 parts.append(
-                    f"[{cur}][{in_idx}:v]overlay=0:0:enable='between(t,{s_sec},{e_sec})':format=auto[{nxt}]"
+                    f"[{cur}][{in_idx}:v]overlay=0:0:enable='gte(t+0.0000001,{s_sec})*lt(t+0.0000001,{e_sec})':format=auto[{nxt}]"
                 )
             cur = nxt
     elif above_foreground:
@@ -1514,6 +1557,11 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
         log(f"FAIL: source nao encontrado: {source}")
         sys.exit(1)
 
+    # A LUT e a perspectiva por quadro operam em memória do host.
+    # Manter o encoder NVENC quando disponível.
+    if gpu_pipeline and (cfg.get('cameraLuts') or any(
+            z.get('direction') == 'framing' for z in cfg.get('zooms', []))):
+        gpu_pipeline = False
     # Inputs com hwaccel cuda quando gpu_pipeline=True
     # Cada input precisa do flag -hwaccel/-hwaccel_output_format ANTES do -i
     # Source: gpu_pipeline -> NVDEC
@@ -1569,15 +1617,29 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     titles_indiv = None  # list of (input_idx, startSec, endSec) for per-title overlay
     if isinstance(titles_mov, list):
         titles_indiv = []
+        temporario = None
+        inicio = 1 if titles_mov and len(titles_mov[0]) == 5 else 0
+        if (len(titles_mov) - inicio >= 48 and os.environ.get("KLIPE_CAMADAS_MOV","1") != "0"
+                and all(not (len(x)>3 and x[3]) and len(x)<=4
+                        and Path(x[0]).parent == CACHE_BASE/"titles_indiv" for x in titles_mov[inicio:])):
+            import tempfile
+            from motioncore.camadas_mov import listas
+            temporario = tempfile.TemporaryDirectory(dir=CACHE_BASE, prefix="camadas-")
+            antes = len(titles_mov)
+            titles_mov = titles_mov[:inicio] + listas(titles_mov[inicio:],temporario.name)
+            log(f"  {antes} títulos em {len(titles_mov)} camadas")
         for item in titles_mov:
             # 3 elementos = caminho antigo (fita, overlay monolitico); o 4o e a
             # transformacao de composicao do titulo (posX/posY/scale/rot/op)
             path, start_sec, end_sec = item[0], item[1], item[2]
             tf = item[3] if len(item) > 3 else {}
             # -itsoffset desloca o input pra alinhar com timeline
-            inputs_with_flags.append(([f"-itsoffset", str(start_sec)], str(path)))
+            opcoes = ["-itsoffset", str(start_sec)]
+            if len(item)>5:
+                opcoes.extend(["-f","concat","-safe","0","-protocol_whitelist","file"])
+            inputs_with_flags.append((opcoes, str(path)))
             titles_indiv.append((len(inputs_with_flags) - 1, start_sec, end_sec, tf,
-                                 item[4] if len(item) > 4 else False))
+                                 item[4] if len(item) > 4 else False, *item[5:]))
     elif titles_mov is not None:
         # ProRes 4444 alpha = libprores CPU only (sem hwaccel)
         inputs_with_flags.append(([], str(titles_mov)))
@@ -1689,6 +1751,9 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     cmd.extend(["-/filter_complex", str(filter_script)])
     if ass_path:
         # o ass entra DEPOIS de tudo (fonte+brolls+titulos), como nos editores
+        if os.name=="nt" and len(subprocess.list2cmdline(cmd).encode("utf-16le"))>59000:
+            absoluto=(ROOT/ass_path).as_posix().replace(":",r"\:").replace("'",r"'\''")
+            ass_path=f"'{absoluto}'"
         filter_complex += f";[vout]ass={ass_path}[vsub]"
         filter_script.write_text(filter_complex, encoding="utf-8")
     cmd.extend(["-map", "[vsub]" if ass_path else "[vout]"])
@@ -1717,7 +1782,8 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     # FPS output forcado pra evitar VFR que causa A/V desync.
     # Source 24fps + titles_indiv 30fps + brolls fps variavel -> sem -r/fps_mode
     # ffmpeg pode gerar saida com timestamps inconsistentes -> drift audio↔video.
-    out_fps = int(cfg.get("fps", 30))
+    # Preserve taxas fracionarias como 24000/1001 no CFR de saida.
+    out_fps = cfg.get("fps", 30)
 
     if usar_gpu:
         log(f"  Codec: {codec} -> {nvenc_codec} (GPU, cq={nvenc_cq})")
@@ -1760,7 +1826,11 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     ])
 
     t0 = time.time()
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        r = rodar_ffmpeg(cmd, capture_output=True, text=True, errors="replace")
+    finally:
+        if isinstance(titles_mov,list) and temporario:
+            temporario.cleanup()
     elapsed = time.time() - t0
 
     if r.returncode != 0:
@@ -1831,6 +1901,12 @@ def main():
         sys.exit(1)
 
     cfg = json.loads(EDIT_CONFIG.read_text(encoding="utf-8"))
+    from timeline_short import validar_render
+    try:
+        validar_render(cfg, PUBLIC)
+    except ValueError as exc:
+        log(f"FAIL: {exc}")
+        sys.exit(1)
     out_name = args.out or f"forge_render_{int(time.time())}.mp4"
     # `--out` aceita caminho completo (o usuario escolhe a pasta no modal, como
     # em qualquer editor) ou so o nome, que cai em output/ como antes.
@@ -1903,7 +1979,7 @@ def main():
             # transformados seguem como entradas proprias.
             neutros = [it for it in indiv_titles if not (len(it) > 3 and it[3])]
             transformados = [it for it in indiv_titles if len(it) > 3 and it[3]]
-            if (MC_DISPONIVEL and len(neutros) > 1
+            if (MC_DISPONIVEL and not transformados and 1 < len(neutros) < 48
                     and os.environ.get("KLIPE_MERGE_TITLES", "1") != "0"):
                 try:
                     from motioncore.merge_titles import merge

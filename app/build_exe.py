@@ -85,7 +85,13 @@ def main() -> int:
         str(APP / "klipe_app.py"),
     ]
     print(" ".join(args), "\n")
-    r = subprocess.run(args, cwd=str(APP))
+    # Em um terminal sem conda activate, o analisador também precisa localizar
+    # as dependências de _ssl, pyexpat e _bz2 desta instalação do Python.
+    env = os.environ.copy()
+    libbin = Path(sys.executable).parent / "Library" / "bin"
+    if os.name == "nt" and libbin.is_dir():
+        env["PATH"] = str(libbin) + os.pathsep + env.get("PATH", "")
+    r = subprocess.run(args, cwd=str(APP), env=env)
     if r.returncode != 0:
         return r.returncode
 

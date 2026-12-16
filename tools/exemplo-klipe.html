@@ -1,0 +1,17 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<style>
+body{background:#181420;color:#fff9ed;font:700 6vw Arial;margin:0;overflow:hidden}
+main{position:absolute;left:8%;top:36%}
+small{font:700 3.6vw Arial;letter-spacing:.32em;color:#ff995e}
+h1{margin:4vw 0;line-height:.92;letter-spacing:-.065em;font-size:18vw}
+hr{border:0;background:#ff995e;height:1.6vw;transform-origin:left}
+</style>
+<main><small>KLIPE</small><h1>NO SEU<br>RITMO.</h1><hr></main>
+<script>
+window.quadro=(t,{seconds})=>{
+ const p=Math.min(1,t/Math.min(.5,seconds*.55)), e=1-(1-p)**4;
+ document.querySelector('h1').style.transform='translateY('+(1-e)*16+'vw)';
+ document.querySelector('h1').style.opacity=e;
+ document.querySelector('hr').style.transform='scaleX('+Math.min(1,t/seconds*1.5)+')';
+};
+</script></html>

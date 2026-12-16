@@ -982,7 +982,7 @@ body {
 
 /* ── SHORTS SIDEBAR (left panel in main editor) ── */
 .shorts-sidebar-main {
-  width: 220px; flex-shrink: 0; background: #0d0d1a; border-right: 1px solid #333;
+  width: clamp(245px,22vw,315px); flex-shrink: 0; background: var(--s1); border-right: 1px solid #333;
   display: none; flex-direction: column; overflow: hidden; font-family: system-ui;
 }
 .shorts-sidebar-main.open { display: flex; }
@@ -990,7 +990,13 @@ body {
   padding: 8px 10px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 8px;
 }
 .shorts-sidebar-main .ssm-header h3 { margin: 0; font-size: 12px; color: #e91e63; font-weight: 800; letter-spacing: 1px; }
-.shorts-sidebar-main .ssm-header span { font-size: 10px; color: #666; margin-left: auto; }
+.shorts-sidebar-main .ssm-header span { font-size: 10px; color: #9aa4bb; }
+.shorts-sidebar-main .ssm-header button {
+  margin-left:auto; padding:4px 8px; border:1px solid #35405b; border-radius:5px;
+  background:#1a2438; color:#dce6fa; font:600 10px system-ui; cursor:pointer;
+}
+.shorts-sidebar-main .ssm-header button:is(:hover,:focus-visible) { background:#263955; border-color:#839bcc; }
+.shorts-sidebar-main .ssm-dur { color:#bdc8dd; font-variant-numeric:tabular-nums; }
 .shorts-sidebar-main .ssm-actions {
   padding: 6px 8px; display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #222;
 }
@@ -3527,10 +3533,11 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <div class="shorts-sidebar-main" id="shorts-sidebar-main">
     <div class="ssm-header">
       <h3>SHORTS</h3>
-      <span id="ssm-clips-count">0 clips</span>
+      <span id="ssm-clips-count">0 clipes</span>
     </div>
     <div class="ssm-actions">
       <button onclick="NLE.shortsPanel.novoClipe()" id="ssm-novo-btn" title="Cria um clipe do zero, comecando onde o cursor esta">+ Novo clipe</button>
+      <button onclick="NLE.shortsPanel.sugerir(this)" title="Procurar até dez trechos na transcrição salva">Sugerir cortes</button>
       <button onclick="NLE.shortsPanel.selectAll()">Todos</button>
       <button onclick="NLE.shortsPanel.selectNone()">Nenhum</button>
       <button onclick="NLE.shortsPanel.exitClipMode()" id="ssm-back-btn" style="display:none;color:#e91e63;border-color:#e91e63">Voltar</button>
@@ -3540,7 +3547,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
       <span id="ssm-render-text"></span>
     </div>
     <div class="ssm-footer">
-      <button class="render" onclick="NLE.shortsPanel.renderAll()" id="ssm-render-btn" style="display:none">Render Shorts</button>
+      <button class="render" onclick="NLE.shortsPanel.renderAll()" id="ssm-render-btn" style="display:none">Exportar Shorts</button>
       <button onclick="NLE.shortsPanel.cancel()" id="ssm-cancel-btn" style="display:none;color:#F44336;border-color:#F44336;font-size:9px;padding:3px 8px;background:#1a1a2e;border:1px solid #F44336;border-radius:3px;cursor:pointer">Cancelar</button>
       <button onclick="NLE.shortsPanel.toggleSidebar()" style="margin-left:auto;color:#e91e63">Fechar</button>
     </div>
@@ -3549,7 +3556,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <div class="preview-container" id="preview-area">
     <!-- o preview agora e o canvas do MotionCore, criado pelo KlipePlayerController -->
     <!-- Shorts vertical player (9:16) — shown in clip mode -->
-    <!-- o preview de Shorts carregava um bundle com motor de navegador dentro; desligado ate o porte -->
+
     <iframe id="shorts-preview-iframe" src="about:blank" style="position:absolute;top:-9999px;left:-9999px;width:1px;height:1px;border:none;opacity:0;pointer-events:none"></iframe>
     <!-- Composition Guides (not rendered in export) -->
     <div id="comp-guides" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:5">
@@ -3591,9 +3598,9 @@ body:not(.theme-v2) #accent-picker { display: none; }
       <button onclick="NLE.preview.seekTo(0)" title="Ir ao início (Home)"></button>
       <button onclick="NLE.seekRelative(-5)" title="-5s (Shift+←)">-5s</button>
       <button onclick="NLE.seekRelative(-1)" title="-1s">-1s</button>
-      <button onclick="NLE.preview.seekRelative(-FRAME_DURATION)" title="Frame anterior (←)">◀|</button>
+      <button onclick="NLE.preview.stepFrame(-1)" title="Frame anterior (←)">◀|</button>
       <button id="btn-play" onclick="NLE.togglePlay()">&#9654; Play</button>
-      <button onclick="NLE.preview.seekRelative(FRAME_DURATION)" title="Próximo frame (→)">|▶</button>
+      <button onclick="NLE.preview.stepFrame(1)" title="Próximo frame (→)">|▶</button>
       <button onclick="NLE.seekRelative(1)" title="+1s">+1s</button>
       <button onclick="NLE.seekRelative(5)" title="+5s (Shift+→)">+5s</button>
       <button onclick="NLE.preview.seekTo(NLE.sm.getState().videoDuration)" title="Ir ao fim (End)"></button>
@@ -4035,6 +4042,8 @@ body:not(.theme-v2) #accent-picker { display: none; }
     <button class="cfg-mini" onclick="NLE.texto.selVicios()" title="é, tipo, né, hum, ahn…">Vícios</button>
     <button class="cfg-mini" onclick="NLE.texto.limpar()">Limpar</button>
     <span id="texto-resumo" style="font-size:12px;color:#8b949e;margin-left:auto"></span>
+    <button class="cfg-mini" onclick="NLE.texto.criarTrecho(false)">Criar Short</button>
+    <button class="cfg-mini" onclick="NLE.texto.criarTrecho(true)">Animar fala</button>
     <button class="primary" onclick="NLE.texto.aplicar()">Marcar cortes</button>
   </div>
   <div id="texto-lista" style="flex:1;overflow:auto;padding:14px 18px;line-height:2.1;font-size:15px;user-select:none"></div>
@@ -4686,7 +4695,8 @@ body:not(.theme-v2) #accent-picker { display: none; }
   </div>
 </div>
 
-<script src="/klipe_player.js?v=1788742800"></script>
+<script src="/klipe_player.js?v=20261214sync9"></script>
+<script src="/klipe-monitor.js?v=1"></script>
 <link rel="stylesheet" href="/klipe-video-transform.css">
 <script src="/klipe-video-transform.js"></script>
 <script src="/klipe-broll-tracks.js"></script>
@@ -4906,8 +4916,8 @@ const TITLE_STYLES = ['hero','credit','kinetic','counter','flash','ribbon','quot
 const TRACK_HEIGHT = 80;
 const HANDLE_WIDTH = 6;
 const SNAP_THRESHOLD = 5;
-const FPS = 30;
-const FRAME_DURATION = 1 / FPS;
+
+
 
 // Motion B-rolls são animações prontas, não tomadas de vídeo para aparar.
 // Os clips alpha (cor | alpha) e os gerados pelo Klipe usam duração elástica:
@@ -4995,6 +5005,7 @@ class KlipePlayerController {
   async iniciar(config) {
     try {
       this.p = new KlipePlayer(this.canvas, config);
+      const monitor = window.KlipeMonitor?.attach(this.p);
       this.p.aoAtualizar = (t) => {
         if (!this.playing) return;
         this.sm.dispatch('SET_PLAYHEAD', t);
@@ -5003,8 +5014,15 @@ class KlipePlayerController {
         NLE.renderer.renderRuler();
         if (NLE.dragOverlay) NLE.dragOverlay.update();
       };
-      await this.p.carregar();
+      try {
+        await this.p.carregar();
+      } catch (error) {
+        if (!monitor || ![3,4].includes(this.p.video?.error?.code)) throw error;
+        await monitor.recover();
+        await this.p.carregar();
+      }
       this.ready = true;
+      monitor?.ready();
       console.log('[NLE] KlipePlayer pronto (MotionCore, sem motor de navegador)');
       if (this._pendingSeek !== null) { this.seekTo(this._pendingSeek); this._pendingSeek = null; }
     } catch (e) {
@@ -5032,6 +5050,13 @@ class KlipePlayerController {
   }
 
   seekRelative(delta) { this.seekTo(this.sm.getState().playhead + delta); }
+  stepFrame(delta) {
+    const state=this.sm.getState();
+    const fps=Number(state.fps) || 30;
+    if (this.playing) this.pause();
+    const current=Math.floor(state.playhead*fps+1e-7);
+    this.seekTo((current+delta)/fps);
+  }
   syncToPlayhead() { this.seekTo(this.sm.getState().playhead); }
 
   /**
@@ -5074,7 +5099,8 @@ class KlipePlayerController {
         c.showProgressBar, c.barColor, c.barHeight,
       ]);
       const mudou = marca(this.p.cfg || {}) !== marca(msg.config);
-      this.p.cfg = msg.config;
+      // A resolução da timeline continua em pixels do projeto, mesmo em proxy.
+      this.p.cfg = {width:this.p.w, height:this.p.h, ...msg.config};
       if (mudou) this.p.invalidarLegendas();
       // `aoAtualizar` grava o playhead no estado a cada frame. Esse estado
       // volta pelo barramento como updateConfig; buscar o mesmo playhead aqui
@@ -6795,6 +6821,7 @@ class TimelineRenderer {
     const srcStr = (s => typeof s === 'string' ? s : (s && (s.src || s.name)) || '')(clip.src);
     if (track.type === 'title') return (clip.text || '').replace(/\n/g, ' ').substring(0, 40);
     if (track.type === 'broll') return clip.label || srcStr || 'B-Roll';
+    if (track.type === 'zoom' && clip.direction==='framing') return (clip.moveSec===0?'Fixo ': 'Zoom ')+(clip.intensity??1)+'×';
     if (track.type === 'zoom') return `${clip.direction || 'in'} ${clip.intensity || 1}x`;
     if (track.type === 'caption') return (clip.text || '').substring(0, 40);
     if (track.type === 'video') return srcStr || 'Video';
@@ -8207,16 +8234,35 @@ class PropertiesPanel {
     }
 
     if (type === 'zoom') {
+      const axis = (key,label,min,max,step,def) => {
+        const value = Number(clip[key] ?? def);
+        return `<div class="cc-field"><div class="cc-field-label">${label}</div>
+          <div class="cc-slider-row"><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-prop="${key}">
+          <input type="number" class="num-input" min="${min}" max="${max}" step="${step}" value="${value}" data-prop="${key}"></div></div>`;
+      };
+      const frameFields = (suffix, title) => `<div class="cc-section">
+          <div class="cc-section-header"><span class="title">${title}</span></div>
+          ${axis(suffix==='from'?'fromScale':'intensity','Escala (×)',1,3,.0001,suffix==='from'?1:1.3)}
+          ${axis(suffix+'X','X (px)',-s.width || -1920,s.width || 1920,.5,0)}
+          ${axis(suffix+'Y','Y (px) · positivo para baixo',-s.height || -1080,s.height || 1080,.5,0)}
+        </div>`;
+      const framing = clip.direction==='framing';
+
       html += `<div class="props-section">
         <div class="props-section-title">ZOOM</div>
         <div class="prop-field"><label>Direção</label><select data-prop="direction">
-          ${[['in','in — entra'],['out','out — sai'],['hardIn','hardIn — direto (fixo)'],['hardOut','hardOut — solta (fixo)'],['slowIn','slowIn — chega devagar'],['breathe','breathe — vai e volta']].map(([d,rot]) =>`<option value="${d}" ${d === clip.direction ? 'selected' : ''}>${rot}</option>`).join('')}
+          ${[['framing','Enquadramento livre'],['in','in — entra'],['out','out — sai'],['hardIn','hardIn — direto (fixo)'],['hardOut','hardOut — solta (fixo)'],['slowIn','slowIn — chega devagar'],['breathe','breathe — vai e volta']].map(([d,rot]) =>`<option value="${d}" ${d === clip.direction ? 'selected' : ''}>${rot}</option>`).join('')}
         </select></div>
-        <div class="prop-field"><label>Intensidade</label><div class="prop-slider-row"><input type="range" min="1" max="2" step="0.05" value="${clip.intensity || 1.3}" data-prop="intensity"><span class="val">${clip.intensity || 1.3}x</span></div></div>
+        ${framing ? `
+          ${axis('moveSec','Movimento (s) · 0 fixa o fim',0,Math.max(.001,clip.endSec-clip.startSec),.001,clip.endSec-clip.startSec)}
+          ${Number(clip.moveSec)!==0?frameFields('from','Início'):''}
+          ${frameFields('to','Fim')}
+        ` : `        <div class="prop-field"><label>Intensidade</label><div class="prop-slider-row"><input type="range" min="1" max="2" step="0.05" value="${clip.intensity || 1.3}" data-prop="intensity"><span class="val">${clip.intensity || 1.3}x</span></div></div>
         <div class="prop-field"><label>Origem Y</label><div class="prop-slider-row"><input type="range" min="0" max="100" value="${clip.originY || 50}" data-prop="originY"><span class="val">${clip.originY || 50}%</span></div></div>
+`}
         <div class="prop-field"><label>Easing</label><select data-prop="easing">
-          ${['linear','easeInOut','easeIn','easeOut','smooth'].map(e =>
-            `<option value="${e}" ${e === (clip.easing || 'linear') ? 'selected' : ''}>${e === 'linear' ? 'Linear' : e === 'easeInOut' ? 'Ease In/Out' : e === 'easeIn' ? 'Ease In' : e === 'easeOut' ? 'Ease Out' : 'Smooth'}</option>`
+          ${['linear','easeInOut','easeIn','easeOut','smooth',...(framing?['gentleOut']:[])].map(e =>
+            `<option value="${e}" ${e === (clip.easing || 'linear') ? 'selected' : ''}>${e === 'linear' ? 'Linear' : e === 'easeInOut' ? 'Ease In/Out' : e === 'easeIn' ? 'Ease In' : e === 'easeOut' ? 'Ease Out' : e === 'gentleOut' ? 'Desaceleração leve' : 'Smooth'}</option>`
           ).join('')}
         </select></div>
         <!-- "Estabilizar" e "Suavizacao" do zoom REMOVIDOS: nenhum dos dois e lido
@@ -8286,6 +8332,25 @@ class PropertiesPanel {
           </div>
         </div>`;
 
+      const cameraProfiles=Object.entries(s.cameraLuts||{}).filter(([key])=>/^[\w-]+$/.test(key));
+      const profileOptions = key => '<option value="">Sem perfil</option>'+cameraProfiles.map(([id,name])=>{
+        const label=String(name).replaceAll('&','&amp;').replaceAll('<','&lt;');
+        return `<option value="${id}" ${clip[key]===id?'selected':''}>${label}</option>`;
+      }).join('');
+      const clipColor = (label,key,max,step,def)=>`<div class="cc-field">
+        <div class="cc-field-label">${label}</div><div class="cc-slider-row">
+        <input type="range" min="0" max="${max}" step="${step}" value="${Number(clip[key]??def)}" data-prop="${key}">
+        <input type="number" min="0" max="${max}" step="${step}" class="num-input" value="${Number(clip[key]??def)}" data-prop="${key}"></div></div>`;
+      const cameraHtml=cameraProfiles.length ? `<div class="cc-section">
+        <div class="cc-section-header"><span class="title">Cor deste clipe</span></div>
+        <div class="prop-field"><label>Perfil de câmera</label><select data-prop="cameraLut">${profileOptions('cameraLut')}</select></div>
+        ${clipColor('Intensidade (%)','lutMix',100,1,100)}
+        <details ${clip.lutFrom || clip.blackFadeSec ? 'open':''}><summary style="cursor:pointer;margin:6px 0">Transições de cor</summary>
+          <div class="prop-field"><label>Perfil inicial</label><select data-prop="lutFrom">${profileOptions('lutFrom')}</select></div>
+          ${clipColor('Duração da transição (s)','lutFadeSec',Math.max(.01,clip.endSec-clip.startSec),.001,0)}
+          ${clipColor('Saída para preto (s)','blackFadeSec',Math.max(.01,clip.endSec-clip.startSec),.001,0)}
+        </details></div><div class="cc-section-header"><span class="title">Ajustes do vídeo inteiro</span></div>` : '';
+
       const ajusteHtml = `
         <div class="cc-tabs-sub">
           <button class="cc-tab-sub active" data-ccsub2="basico">Básico</button>
@@ -8299,6 +8364,7 @@ class PropertiesPanel {
           <!-- ─── BÁSICO ─── -->
           <div class="cc-panel-sub active" data-ccsubpanel2="basico">
 
+            ${cameraHtml}
             <!-- LUT -->
             <div class="cc-section">
               <div class="cc-section-header"><span class="title">LUT</span></div>
@@ -8555,7 +8621,8 @@ class PropertiesPanel {
       propInputs[prop].push(inp);
     });
     Object.entries(propInputs).forEach(([prop, inputs]) => {
-      const numProps = ['startSec','endSec','srcStart','speed','fontSize','intensity','originY','originX','posX','posY','scale','rotation','opacity','smoothing','volume','scale1','scale2','scale3','offsetX1','offsetY1','offsetX2','offsetY2','offsetX3','offsetY3',
+      const cameraNumbers = ['fromScale','fromX','fromY','toX','toY','moveSec','lutMix','lutFadeSec','blackFadeSec'];
+      const numProps = [...cameraNumbers,'startSec','endSec','srcStart','speed','fontSize','intensity','originY','originX','posX','posY','scale','rotation','opacity','smoothing','volume','scale1','scale2','scale3','offsetX1','offsetY1','offsetX2','offsetY2','offsetX3','offsetY3',
         // Shape
         'width','height','borderWidth','cornerRadius',
         // Audio
@@ -8563,11 +8630,13 @@ class PropertiesPanel {
         'eq1Freq','eq1Gain','eq2Freq','eq2Gain','eq3Freq','eq3Gain','eq4Freq','eq4Gain','eq5Freq','eq5Gain','eq6Freq','eq6Gain'];
       const boolProps = ['foreground','behindPerson','stabilize','muted','volumeOn','panOn','pitchOn','speedOn','eqOn'];
       // Props that require a full panel re-render (different UI per value)
-      const rerenderProps = ['style','subStyle'];
+      const rerenderProps = ['style','subStyle',...(type==='zoom'?['direction']:[])];
       inputs.forEach(inp => {
         const handler = () => {
           let val = boolProps.includes(prop) ? inp.checked : numProps.includes(prop) ? parseFloat(inp.value) : inp.value;
-          if (type === 'video' && ['posX','posY','scale'].includes(prop)) {
+          const toggleStart = prop==='moveSec' && (clip.moveSec===0)!==(val===0);
+          if (cameraNumbers.includes(prop) || (prop==='intensity' && type==='zoom') ||
+              (type === 'video' && ['posX','posY','scale'].includes(prop))) {
             if (!Number.isFinite(val)) return;
             val = Math.max(Number(inp.min), Math.min(Number(inp.max), val));
             inp.value = String(val);
@@ -8604,7 +8673,7 @@ class PropertiesPanel {
           NLE.renderer.renderAll();
           NLE.syncPlayerFromState();
           // Re-render properties panel when the UI depends on the value (e.g. style → compound parts appear/disappear)
-          if (rerenderProps.includes(prop)) {
+          if (toggleStart || rerenderProps.includes(prop)) {
             if (typeof NLE !== 'undefined' && NLE.renderProperties) NLE.renderProperties();
           }
         };
@@ -9009,7 +9078,7 @@ const NLE = {
       if (!value || typeof value !== 'object') return value;
       const out = {};
       for (const key of Object.keys(value).sort()) {
-        if (key === 'peaks' || key.startsWith('_')) continue;
+        if (key === 'peaks' || (key.startsWith('_') && key !== '_splitCaptions' && !key.startsWith('_caption'))) continue;
         out[key] = this._clean(value[key]);
       }
       return out;
@@ -9117,6 +9186,7 @@ const NLE = {
 
     // Salva edicoes locais e recebe alteracoes externas sem Save nem F5.
     this.liveSync.start();
+    window.dispatchEvent(new Event('klipe:editor-ready'));
   },
 
   resizeTimeline() {
@@ -9180,9 +9250,11 @@ const NLE = {
       // else fall back to a single clip spanning the full duration.
       const savedVideoClips = Array.isArray(config.videoClips) && config.videoClips.length > 0
         ? config.videoClips.map((c, i) => ensureId({
+            id: c.id,
             startSec: c.startSec,
             endSec: c.endSec,
             src: c.src || config.videoSrc || 'video_preview.mp4',
+            ...KlipeVideoTransform.colorFields(c),
             posX: c.posX || 0,
             posY: c.posY || 0,
             scale: c.scale !== undefined ? c.scale : 1,
@@ -9261,6 +9333,7 @@ const NLE = {
         videoDuration: config.videoDuration || 912,
         fps: config.fps || 30,
         videoSrc: config.videoSrc || 'video_preview.mp4',
+        cameraLuts: config.cameraLuts,
         tracks,
         availableBrolls: config._availableBrolls || [],
         availableMusic: [...(config._availableMusic || []), ...(config._availableAmbient || [])],
@@ -9272,6 +9345,7 @@ const NLE = {
         // vazios e o trabalho manual sumia a cada F5 — e o par dela no save()
         // logo abaixo. As duas juntas, ou nenhuma: uma so faz o dado morrer
         // na volta e ninguem descobre ate perder algo.
+        identidadeCena: config.identidadeCena,
         shortsClips: config.shortsClips || [],
         // DEFAULT: legenda DESATIVADA. So liga se config.showCaptions === true
         // (user pediu 2026-05-17: legenda off por padrao, so ativa quando quiser)
@@ -9430,7 +9504,7 @@ const NLE = {
       const config = {
         videoDuration: s.videoDuration,
         fps: s.fps,
-        videoSrc: s.videoSrc,
+        videoSrc: s.videoSrc, cameraLuts: s.cameraLuts,
         // Dimensoes/aspecto: PRESERVA o que o projeto ja tem (vertical 9:16 etc).
         // Sem isso o save voltava pro default 1920x1080 e quebrava projeto vertical.
         width: (NLE.config && NLE.config.width) || s.width || 1920,
@@ -9450,7 +9524,7 @@ const NLE = {
           if (c.posY) v.posY = c.posY;
           if (c.scale !== undefined && c.scale !== 1) v.scale = c.scale;
           if (c.rotation) v.rotation = c.rotation;
-          Object.assign(v, KlipeVideoTransform.savedFields(c));
+          Object.assign(v, KlipeVideoTransform.savedFields(c), KlipeVideoTransform.colorFields(c));
           if (c.opacity !== undefined && c.opacity !== 1) v.opacity = c.opacity;
           if (c.volume !== undefined && c.volume !== 1) v.volume = c.volume;
           if (c.muted) v.muted = true;
@@ -9504,6 +9578,7 @@ const NLE = {
           // CAMADA (cor|alpha lado a lado) ou como retângulo opaco, então um
           // save apagava o alpha de todos os blocos da prancha e a folha virava
           // um bloco chapado por cima dela. É a razão real de "F5 sem salvar".
+          if (c.cenaHtml) b.cenaHtml = c.cenaHtml;
           if (c.alpha) b.alpha = true;
           if (c.foreground) b.foreground = true;
           if (c.fadeIn) b.fadeIn = c.fadeIn;
@@ -9537,6 +9612,10 @@ const NLE = {
         }),
         zooms: this._allClipsOfType('zoom').map(c => {
           const z = { id: c.id, startSec: c.startSec, endSec: c.endSec, direction: c.direction, intensity: c.intensity };
+          if (c.direction==='framing') {
+            for (const key of ['fromScale','fromX','fromY','toX','toY','moveSec'])
+              if (c[key]!=null) z[key]=c[key];
+          }
           if (c.originY !== undefined) z.originY = c.originY;
           if (c.originX !== undefined) z.originX = c.originX;
           if (c.easing && c.easing !== 'linear') z.easing = c.easing;
@@ -9544,6 +9623,7 @@ const NLE = {
           if (c.smoothing !== undefined && c.smoothing !== 50) z.smoothing = c.smoothing;
           return z;
         }),
+        identidadeCena: s.identidadeCena,
         shortsClips: s.shortsClips || [],
         shapes: this._allClipsOfType('shape').map(c => ({
           id: c.id, startSec: c.startSec, endSec: c.endSec,
@@ -10390,6 +10470,8 @@ const NLE = {
     const config = {
       videoDuration: s.videoDuration,
       videoSrc: s.videoSrc,
+      fps: s.fps || 30,
+      cameraLuts: s.cameraLuts,
       segments,
       // captions no preview: sem isso, trocar estilo/subStyle so aparecia depois de salvar
       captions: this._clipsByType('caption').map(c => ({
@@ -10531,7 +10613,7 @@ const NLE = {
       // Video base transform (from the video clip properties)
       videoClips: this._clipsByType('video').map(c => ({
         startSec:c.startSec,endSec:c.endSec,posX:c.posX || 0,posY:c.posY || 0,scale:c.scale ?? 1,
-        rotation:c.rotation || 0,...KlipeVideoTransform.savedFields(c),
+        rotation:c.rotation || 0,...KlipeVideoTransform.savedFields(c),...KlipeVideoTransform.colorFields(c),
       })),
       videoPosX: (() => { const vc = this._clipsByType('video')[0]; return vc?.posX || 0; })(),
       videoPosY: (() => { const vc = this._clipsByType('video')[0]; return vc?.posY || 0; })(),
@@ -11911,17 +11993,48 @@ const NLE = {
       const el = document.getElementById('texto-overlay');
       el.style.display = 'flex';
       NLE.arrastavel('texto-overlay', 'texto-head');
-      if (!this._pal.length) await this.carregar();
+      await this.carregar();
       this._desenhar();
     },
 
     fechar() { document.getElementById('texto-overlay').style.display = 'none'; },
 
+    criarTrecho(animar) {
+      const est=NLE.sm.getState();
+      if(NLE.shortsPanel._clipMode || NLE._pagina==='cut' || window.KlipeWorkspace.getState().mode!=='edit')
+        return NLE.showToast('Volte à edição principal.',true);
+      const ids=[...this._sel].sort((a,b)=>a-b).filter(i=>this._pal[i]?.tipo==='p');
+      if(!ids.length || this._pal.slice(ids[0],ids.at(-1)+1).filter(x=>x.tipo==='p').length!==ids.length)
+        return NLE.showToast('Selecione uma frase contínua com Shift + clique.',true);
+      const palavras=ids.map(i=>this._pal[i]);
+      const inicio=Math.max(0,palavras[0].ini),fim=Math.min(est.videoDuration,palavras.at(-1).fim);
+      const segundos=fim-inicio,titulo=palavras.map(w=>w.txt).join(' ').trim();
+      if(!titulo || !(segundos>=.25))return NLE.showToast('Escolha um trecho maior.',true);
+      if(animar){
+        if(segundos>15 || titulo.length>100)return NLE.showToast('Use até 15 segundos e 100 caracteres por cena.',true);
+        const marcas=palavras.flatMap(w=>w.txt.split(/\s+/).filter(Boolean).map(()=>Math.max(0,w.ini-inicio)));
+        this.fechar();
+        NLE.preview.seekTo(inicio);
+        window.KlipeCena.abrir({inicio,segundos,titulo,tipo:'palavras',marcas});
+        return;
+      }
+      const painel=NLE.shortsPanel;
+      const lista=est.shortsClips||[];
+      if(lista.some(c=>c.startSec===inicio&&c.endSec===fim))return NLE.showToast('Este trecho já está em Shorts.');
+      painel._clips=[...lista,{id:crypto.randomUUID(),index:1+Math.max(0,...lista.map(c=>Number(c.index)||0)),
+        startSec:inicio,endSec:fim,duration:+segundos.toFixed(2),topic:titulo.slice(0,88),meu:true,score:0,style:'talkingHead'}];
+      painel.salvarClipes();
+      this.fechar();
+      if(!document.getElementById('shorts-sidebar-main').classList.contains('open'))painel.toggleSidebar();
+      painel.carregarClipes();
+      NLE.showToast('Trecho em Shorts · Ctrl+S para salvar');
+    },
+
     async carregar() {
       const src = (NLE.sm.getState().videoSrc || '').replace(/\\/g, '/');
       const dir = src.includes('/') ? src.slice(0, src.lastIndexOf('/')) : '';
       let segs = [];
-      for (const c of [dir ? `${dir}/transcription.json` : null, 'transcription.json'].filter(Boolean)) {
+      for (const c of [dir ? `${dir}/transcription.json` : 'transcription.json']) {
         try {
           const r = await fetch(`${API_BASE}/${c}`);
           if (!r.ok) continue;
@@ -11931,6 +12044,8 @@ const NLE = {
         } catch (e) { /* proximo */ }
       }
 
+      const editadas=NLE._allClipsOfType('caption');
+      if(editadas.length)segs=editadas.slice().sort((a,b)=>a.startSec-b.startSec);
       // Achata em palavras. Transcricao ANTIGA nao tem `words` — nesse caso
       // cada frase vira um item so, e o painel continua util no nivel de frase
       // em vez de aparecer vazio e parecer quebrado.
@@ -11951,6 +12066,21 @@ const NLE = {
         }
       }
 
+      const keeps=NLE.sm.getState().keepRanges||[];
+      if(!editadas.length && keeps.length){
+        let inicio=0;
+        const mapeados=[];
+        for(const [a,b] of keeps){
+          for(const p of itens){
+            if(p.fim<=a||p.ini>=b)continue;
+            const ini=inicio+Math.max(0,p.ini-a);
+            mapeados.push({...p,ini,fim:inicio+Math.min(b,p.fim)-a,inicioFala:p.inicioFala==null?null:ini});
+          }
+          inicio+=b-a;
+        }
+        itens.length=0;
+        for(const p of mapeados)itens.push(p);
+      }
       // Insere as pausas ENTRE as palavras. Elas sao itens de primeira classe:
       // silencio nao tem palavra, e sem um item proprio nao ha o que clicar.
       const final = [];
@@ -15963,11 +16093,11 @@ const NLE = {
           break;
         case 'ArrowLeft':
           e.preventDefault();
-          this.preview.seekRelative(shift ? -1 : -FRAME_DURATION);
+          if (shift) this.preview.seekRelative(-1); else this.preview.stepFrame(-1);
           break;
         case 'ArrowRight':
           e.preventDefault();
-          this.preview.seekRelative(shift ? 1 : FRAME_DURATION);
+          if (shift) this.preview.seekRelative(1); else this.preview.stepFrame(1);
           break;
         case 'Home': e.preventDefault(); this.preview.seekTo(0); break;
         case 'End': e.preventDefault(); this.preview.seekTo(this.sm.getState().videoDuration); break;
@@ -16222,14 +16352,15 @@ const NLE = {
         <span>tempo (s)</span><span>X</span><span>Y</span><span>escala</span><span></span></div>`;
       tempos.forEach((t, i) => {
         const p = BA.pose(clip, t), e = easeEm(t), ultimo = i === tempos.length - 1;
-        const opcoes = this._BROLL_EASES.some(([v]) => v === e) ? this._BROLL_EASES : [...this._BROLL_EASES, [e, e]];
+        const opcoes = Array.isArray(e) ? [...this._BROLL_EASES,[e,'Bézier personalizada']] :
+          (this._BROLL_EASES.some(([v])=>v===e) ? this._BROLL_EASES : [...this._BROLL_EASES,[e,e]]);
         h += `<div data-kf-t="${t}" style="display:grid;grid-template-columns:52px 1fr 1fr 1fr 22px;gap:3px;margin-bottom:2px">
           <input type="number" step="0.01" min="0" value="${t}" data-kfc="t" style="${campo}">
           <input type="number" step="1" value="${Math.round(p.posX)}" data-kfc="posX" style="${campo}">
           <input type="number" step="1" value="${Math.round(-p.posY)}" data-kfc="posY" title="positivo sobe" style="${campo}">
           <input type="number" step="0.01" min="0.05" value="${+p.scale.toFixed(3)}" data-kfc="scale" style="${campo}">
           <button data-kf-del title="Apagar este keyframe" style="padding:0;background:#333;border:1px solid #555;color:#ff6b6b;border-radius:3px;cursor:pointer">✕</button>
-          ${ultimo ? '' : `<select data-kfc="ease" title="Como anda até o próximo keyframe" style="grid-column:2 / span 3;${campo};font-size:10px">${
+          ${ultimo ? '' : `<button type="button" data-curva title="Desenhar a curva de velocidade" style="font-size:10px;color:inherit;background:#303138;border:0;border-radius:4px;cursor:pointer">Curva</button><select data-kfc="ease" title="Como anda até o próximo keyframe" style="grid-column:2 / span 3;${campo};font-size:10px">${
             opcoes.map(([v, n]) => `<option value="${v}" ${v === e ? 'selected' : ''}>→ ${n}</option>`).join('')}</select>`}
         </div>`;
       });
@@ -16299,6 +16430,15 @@ const NLE = {
 
     root.querySelectorAll('[data-kf-t]').forEach(linha => {
       const t = Number(linha.dataset.kfT);
+      linha.querySelector('[data-curva]')?.addEventListener('click',()=>{
+        const pontos=BA.PROPS.flatMap(p=>(clip.keyframes?.[p]||[]).filter(k=>Math.abs(k[0]-t)<.001));
+        if(!pontos.length)return;
+        window.abrirCurvaKlipe(pontos[0][2],curva=>{
+          sm.pushUndo();
+          for(const p of pontos)p[2]=curva.slice();
+          arrumar();aplicar();
+        });
+      });
       linha.querySelectorAll('[data-kfc]').forEach(inp => inp.addEventListener('change', () => {
         const c = inp.dataset.kfc;
         let v = c === 'ease' ? inp.value : parseFloat(inp.value);
@@ -19440,6 +19580,7 @@ const NLE = {
     toggleSidebar() {
       const el = document.getElementById('shorts-sidebar-main');
       el.classList.toggle('open');
+      document.getElementById('kw-shorts')?.setAttribute('aria-pressed',String(el.classList.contains('open')));
       if (el.classList.contains('open')) {
         this.checkStatus();
         // Traz de volta os clipes salvos no projeto.
@@ -19449,7 +19590,8 @@ const NLE = {
         // nada e o painel abria sempre vazio, o que parecia "a deteccao nao
         // salvou" quando o problema era o nome do campo.
         if (this._clips.length === 0) {
-          this._loadCaptions().then(() => this.carregarClipes());
+          this.carregarClipes();
+          this._loadCaptions();
         }
       } else {
         if (this._clipMode) this.exitClipMode();
@@ -19459,6 +19601,17 @@ const NLE = {
     async _loadCaptions() {
       if (this._captions.length > 0) return;
       const s = NLE.sm.getState();
+      // A montagem inteira já pode estar legendada com cenas nativas.
+      // Evita importar outra legenda por cima de uma sequência contínua.
+      const scenes = s.tracks.filter(t => t.type === 'title').flatMap(t => t.clips)
+        .filter(t => t.cena?.camadas?.some(layer => layer.texto === '@linha1'))
+        .sort((a,b) => a.startSec - b.startSec);
+      let covered = 0;
+      for (const scene of scenes) {
+        if (scene.startSec > covered + 0.001) break;
+        covered = Math.max(covered, scene.endSec);
+      }
+      if (s.videoDuration > 0 && covered >= s.videoDuration - 0.001) return;
       let capUrl = '/transcription.json';
       if (s.videoSrc && s.videoSrc.includes('/')) {
         const projDir = s.videoSrc.substring(0, s.videoSrc.lastIndexOf('/'));
@@ -19475,6 +19628,8 @@ const NLE = {
 
     exitClipMode() {
       if (!this._clipMode || !this._savedMainState) return;
+      clearTimeout(this._atualizaShort);
+      this._pendingClip=null;
       // Aggressively stop the shorts player (pause + seek + mute all audio/video)
       const shortsIframe = document.getElementById('shorts-preview-iframe');
       if (shortsIframe?.contentWindow) {
@@ -19506,10 +19661,10 @@ const NLE = {
       NLE._recalcVideoDuration();
       NLE.renderer.buildTrackDOM();
       NLE.renderer.renderAll();
+      this._clipMode = false;
       NLE.syncPlayerFromState();
       NLE.syncVideoToPlayhead();
       NLE.renderProperties();
-      this._clipMode = false;
       this._savedMainState = null;
       this._activeIndex = null;
       document.getElementById('ssm-back-btn').style.display = 'none';
@@ -19540,19 +19695,13 @@ const NLE = {
       }));
       // B-Rolls
       const brollClips = s.tracks.filter(t => t.type === 'broll').flatMap(t => t.clips);
-      clip.brollObjects = brollClips.map(c => ({
-        startSec: c.startSec, endSec: c.endSec, src: c.src,
-        posX: c.posX, posY: c.posY, scale: c.scale, opacity: c.opacity,
-        generated: c.generated, generatedStyle: c.generatedStyle,
-        generatedText: c.generatedText, generatedSubtext: c.generatedSubtext,
-        generatedColor: c.generatedColor, label: c.label,
-      }));
-      // Zooms
+      clip.brollObjects = brollClips.map(({peaks, ...b}) => structuredClone(b));
       const zoomClips = s.tracks.filter(t => t.type === 'zoom').flatMap(t => t.clips);
-      clip.zoomObjects = zoomClips.map(c => ({
-        startSec: c.startSec, endSec: c.endSec, direction: c.direction,
-        intensity: c.intensity, originX: c.originX, originY: c.originY, easing: c.easing,
-      }));
+      clip.zoomObjects = structuredClone(zoomClips);
+      for (const tipo of ['sfx','music']) {
+        clip[tipo+'Objects'] = s.tracks.filter(t=>t.type===tipo).flatMap(t=>t.clips)
+          .map(({peaks,...c})=>structuredClone(c));
+      }
       // Video track boundaries
       const videoClips = s.tracks.filter(t => t.type === 'video').flatMap(t => t.clips);
       if (videoClips[0]) {
@@ -19595,6 +19744,7 @@ const NLE = {
       this._msgSetup = true;
       window.addEventListener('message', (e) => {
         if (!e.data || !e.data.type) return;
+        if (e.origin !== location.origin || e.source !== document.getElementById('shorts-preview-iframe')?.contentWindow) return;
         if (e.data.type === 'shortsPlayerReady') {
           this._playerReady = true;
           // Send pending clip if we were waiting for player to be ready
@@ -19655,14 +19805,34 @@ const NLE = {
     // ─── OS CLIPES SAO DO PROJETO, NAO DA SESSAO ────────────────────────
     // Antes viviam so nesta variavel: fechar o painel ou dar F5 apagava tudo.
     // Agora `shortsClips` e um campo do config como titles ou captions.
-    async salvarClipes() {
-      try {
-        const cfg = NLE.sm.getState();
-        cfg.shortsClips = this._clips;
-        await NLE.save();
-      } catch (e) {
-        NLE.showToast('nao consegui salvar os clipes: ' + e.message, true);
-      }
+    salvarClipes() {
+      NLE.sm.getState().shortsClips = this._clips;
+      NLE.showStatus('Alterações não salvas · Ctrl+S');
+    },
+
+    async sugerir(botao) {
+      if(this._clipMode)return NLE.showToast('Volte à aula antes de procurar novos trechos.',true);
+      botao.disabled=true;
+      try{
+        const estado=NLE.sm.getState();
+        const r=await fetch('/api/analyze-shorts',{method:'POST'});
+        const resposta=await r.json();
+        if(!r.ok||!resposta.ok)throw Error(resposta.error||'Falha na análise.');
+        const lista=[...(estado.shortsClips||[])];
+        let idx=Math.max(0,...lista.map(c=>Number(c.index)||0)),novos=0;
+        for(const c of resposta.clips){
+          const a=Math.max(0,c.startSec),b=Math.min(c.endSec,estado.videoDuration);
+          if(!(b>a)||lista.some(x=>x.startSec<b && x.endSec>a))continue;
+          lista.push({index:++idx,id:crypto.randomUUID(),startSec:a,endSec:b,duration:+(b-a).toFixed(2),
+            topic:c.topic||'Sugestão '+idx,score:c.score,style:c.style,_disabled:true,sugerido:true});
+          novos++;
+        }
+        if(!novos)return NLE.showToast('Nenhum novo trecho disponível. Confira a transcrição salva.');
+        this._clips=lista;
+        this.salvarClipes();this.carregarClipes();
+        NLE.showToast(novos+' sugestões desmarcadas. Revise e marque as que quiser exportar.');
+      }catch(e){NLE.showToast(e.message,true)}
+      finally{botao.disabled=false;}
     },
 
     carregarClipes() {
@@ -19685,7 +19855,7 @@ const NLE = {
       const fim = Math.min(est.videoDuration || 60, ini + 30);
       const idx = this._clips.length ? Math.max(...this._clips.map(c => c.index)) + 1 : 1;
       this._clips.push({
-        index: idx, startSec: ini, endSec: fim,
+        id: crypto.randomUUID(), index: idx, startSec: ini, endSec: fim,
         duration: Math.round(fim - ini),
         topic: 'Clipe ' + idx, score: 0,
         style: this._styles[0], meu: true,
@@ -19697,6 +19867,7 @@ const NLE = {
     },
 
     excluirClipe(index) {
+      if (this._clipMode && this._activeIndex === index) this.exitClipMode();
       this._clips = this._clips.filter(c => c.index !== index);
       this._renderClipsList();
       this.salvarClipes();
@@ -19713,26 +19884,27 @@ const NLE = {
           if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') return;
           this._previewClip(clip.index);
         };
-        const styleOpts = this._styles.map(s =>`<option value="${s}" ${s === clip.style ? 'selected' : ''}>${s}</option>`).join('');
         div.innerHTML = `
-          <input type="checkbox" class="ssm-check" checked onchange="NLE.shortsPanel._toggleClip(${clip.index}, this.checked)">
+          <input type="checkbox" class="ssm-check" ${clip._disabled ? '' : 'checked'} onchange="NLE.shortsPanel._toggleClip(${clip.index}, this.checked)">
           <span class="ssm-num">#${clip.index}</span>
           <div class="ssm-info">
-            <span class="ssm-topic">${clip.topic}</span>
+            <span class="ssm-topic"></span>
             <div class="ssm-meta" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
               <input type="text" value="${this._fmtTimeMs(clip.startSec)}" onclick="event.stopPropagation()" onchange="NLE.shortsPanel._updateClipTime(${clip.index}, 'start', NLE.shortsPanel._parseTimeInput(this.value))" style="width:62px;background:#1a1a1a;border:1px solid #444;color:#e91e63;font-size:9px;padding:1px 3px;border-radius:2px;text-align:center" title="Start — aceita 71.6 ou 1:11.6">
               <span style="color:#666">→</span>
               <input type="text" value="${this._fmtTimeMs(clip.endSec)}" onclick="event.stopPropagation()" onchange="NLE.shortsPanel._updateClipTime(${clip.index}, 'end', NLE.shortsPanel._parseTimeInput(this.value))" style="width:62px;background:#1a1a1a;border:1px solid #444;color:#e91e63;font-size:9px;padding:1px 3px;border-radius:2px;text-align:center" title="End — aceita 122 ou 2:02">
-              <span class="ssm-dur" data-idx="${clip.index}">${clip.duration}s</span>
+              <span class="ssm-dur" data-idx="${clip.index}">${this._fmtTimeMs(clip.duration)}s</span>
               <span class="ssm-score">${clip.meu ? 'meu' : clip.score + 'pt'}</span>
               <button onclick="event.stopPropagation();NLE.shortsPanel.excluirClipe(${clip.index})" title="Excluir este clipe" style="background:none;border:none;color:#8b949e;cursor:pointer;padding:0 4px">×</button>
             </div>
           </div>
-          <select onchange="NLE.shortsPanel._changeStyle(${clip.index}, this.value)" onclick="event.stopPropagation()">${styleOpts}</select>
+
         `;
+        div.querySelector('.ssm-topic').textContent=clip.topic || 'Clipe '+clip.index;
+        div.classList.toggle('disabled',!!clip._disabled);
         container.appendChild(div);
       }
-      document.getElementById('ssm-clips-count').textContent = `${this._clips.length} clips`;
+      document.getElementById('ssm-clips-count').textContent = `${this._clips.length} ${this._clips.length === 1 ? "clipe" : "clipes"}`;
     },
 
     _updateClipTime(index, which, value) {
@@ -19740,8 +19912,7 @@ const NLE = {
       if (!clip || !isFinite(value)) return;
       // quem mexeu no tempo virou dono do clipe: a deteccao nao mexe mais nele
       clip.meu = true;
-      clearTimeout(this._salvarTimer);
-      this._salvarTimer = setTimeout(() => this.salvarClipes(), 800);
+      this.salvarClipes();
       const dur = (this._savedMainState && this._savedMainState.videoDuration) || NLE.sm.getState().videoDuration || 9999;
       if (which === 'start') {
         clip.startSec = Math.max(0, Math.min(value, clip.endSec - 1));
@@ -19750,16 +19921,19 @@ const NLE = {
       }
       clip.duration = Math.round((clip.endSec - clip.startSec) * 10) / 10;
       const durEl = document.querySelector(`.ssm-dur[data-idx="${index}"]`);
-      if (durEl) durEl.textContent = clip.duration + 's';
-      // Invalida dados cached pro clip ter captions/brolls/titles regenerados no novo range
+      if (durEl) durEl.textContent = this._fmtTimeMs(clip.duration) + 's';
+      // Invalida dados derivados do intervalo antigo.
       delete clip._splitCaptions;
       delete clip._captionSubStyles;
       delete clip.titleObjects;
       delete clip.brollObjects;
       delete clip.zoomObjects;
+      delete clip.musicObjects;
+      delete clip.sfxObjects;
       // Se o clip editado é o ativo, rebuilda os tracks (música/sfx/legendas re-filtradas
       // e cropped ao novo range) e atualiza o preview
       if (this._activeIndex === index) {
+        this._activeIndex=null;
         this._previewClip(index);
       }
     },
@@ -19870,6 +20044,10 @@ const NLE = {
     },
 
     _previewClip(index) {
+      if (this._clipMode && this._activeIndex===index) {
+        document.getElementById("shorts-preview-iframe")?.contentWindow?.postMessage({type:"seek",frame:0},location.origin);
+        return;
+      }
       const clip = this._clips.find(c => c.index === index);
       if (!clip) return;
 
@@ -19878,6 +20056,7 @@ const NLE = {
         this._syncClipFromMainState();
       }
 
+      NLE.preview.p?.pause();
       // Save main state on first entry into clip mode
       if (!this._clipMode) {
         const s = NLE.sm.getState();
@@ -19949,7 +20128,8 @@ const NLE = {
       const mkId = () => 'sc-' + (idCounter++);
 
       // Get clip-specific data or fall back to saved main state
-      const clipCaptions = this._captions.filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
+      const legendas = savedState.tracks.filter(t=>t.type==='caption').flatMap(t=>t.clips);
+      const clipCaptions = (legendas.length ? legendas : this._captions).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
       const clipTitles = clip.titleObjects || savedState.tracks.filter(t => t.type === 'title').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
       const clipBrolls = clip.brollObjects || savedState.tracks.filter(t => t.type === 'broll').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
       // Zooms: first try to inherit from main timeline, then auto-generate
@@ -19974,17 +20154,24 @@ const NLE = {
         }
       }
       const clipZooms = clip.zoomObjects;
-      const clipMusic = savedState.tracks.filter(t => t.type === 'music').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
-      const clipSfx = savedState.tracks.filter(t => t.type === 'sfx').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
+      const clipMusic = clip.musicObjects || savedState.tracks.filter(t => t.type === 'music').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
+      const clipSfx = clip.sfxObjects || savedState.tracks.filter(t => t.type === 'sfx').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
 
       // Crop: todos os clips de outras tracks (music/sfx/titles/brolls/zooms) são
       // truncados ao range do short — evita blocos saindo além do vídeo no clip mode
-      const cropToClip = (c) => {
+      const cropToClip = (c, apoio=false) => {
         const s = Math.max(c.startSec, clip.startSec);
         const e = Math.min(c.endSec, clip.endSec);
         const srcShift = s - (c.startSec || 0); // offset adicional da fonte (pra music srcStart)
-        const srcStart = (c.srcStart || 0) + srcShift;
-        return { ...c, startSec: s, endSec: e, srcStart };
+        const srcStart = (c.srcStart || 0) + srcShift * (apoio ? Math.max(.1, Math.min(10,c.speed||1)) : 1);
+        const novo = { ...c, startSec:s, endSec:e, srcStart };
+        if (apoio && c.keyframes && srcShift) {
+          novo.keyframes = Object.fromEntries(Object.entries(c.keyframes).filter(([,v])=>Array.isArray(v))
+            .map(([k,v])=>[k,v.map(([t,...rest])=>[t-srcShift,...rest])]));
+        }
+        if (c.fadeIn) novo.fadeIn = Math.max(0,c.fadeIn-srcShift);
+        if (c.fadeOut) novo.fadeOut = Math.max(0,c.fadeOut-(c.endSec-e));
+        return novo;
       };
 
       const tracks = [
@@ -19995,7 +20182,7 @@ const NLE = {
         },
         // Titles — cropped ao range do clip + posX/posY reset pra 9:16
         { id: 'track-titles-1', type: 'title', name: 'Títulos', locked: false, muted: false, visible: true,
-          clips: clipTitles.map(t => { const c = cropToClip(t); return { id: mkId(), startSec: c.startSec, endSec: c.endSec, text: t.text || '', style: t.style || 'hero',
+          clips: clipTitles.map(t => { const c = cropToClip(t); return { ...c, id: mkId(), startSec: c.startSec, endSec: c.endSec, text: t.text || '', style: t.style || 'hero',
             posX: t._shortsReset ? t.posX : 0, posY: t._shortsReset ? t.posY : 0, _shortsReset: true,
             scale: t.scale, opacity: t.opacity, behindPerson: t.behindPerson,
             fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
@@ -20004,14 +20191,14 @@ const NLE = {
         },
         // B-Rolls — cropped
         { id: 'track-broll-1', type: 'broll', name: 'B-Rolls', locked: false, muted: false, visible: true,
-          clips: clipBrolls.map(b => { const c = cropToClip(b); return { id: mkId(), startSec: c.startSec, endSec: c.endSec, src: b.src || '', label: b.label || (b.src || '').split('/').pop(),
+          clips: clipBrolls.map(b => { const c = cropToClip(b,true); return { ...c, id: mkId(), startSec: c.startSec, endSec: c.endSec, src: b.src || '', label: b.label || (b.src || '').split('/').pop(),
             posX: b.posX, posY: b.posY, scale: b.scale, opacity: b.opacity, srcStart: c.srcStart,
             generated: b.generated, generatedStyle: b.generatedStyle, generatedText: b.generatedText,
             generatedSubtext: b.generatedSubtext, generatedColor: b.generatedColor }; })
         },
         // Zooms — cropped
         { id: 'track-zoom-1', type: 'zoom', name: 'Zooms', locked: false, muted: false, visible: true,
-          clips: clipZooms.map(z => { const c = cropToClip(z); return { id: mkId(), startSec: c.startSec, endSec: c.endSec, direction: z.direction || 'in',
+          clips: clipZooms.map(z => { const c = cropToClip(z); return { ...c, id: mkId(), startSec: c.startSec, endSec: c.endSec, direction: z.direction || 'in',
             intensity: z.intensity || 1.3, originX: z.originX, originY: z.originY, easing: z.easing }; })
         },
         // Legendas — split into small 3-5 word segments for shorts
@@ -20144,11 +20331,11 @@ const NLE = {
         },
         // Music — cropped ao range do clip, srcStart ajustado
         { id: 'track-music-1', type: 'music', name: 'Música', locked: false, muted: false, visible: true,
-          clips: clipMusic.map(m => { const c = cropToClip(m); return { id: mkId(), startSec: c.startSec, endSec: c.endSec, src: m.src, volume: m.volume, fadeIn: m.fadeIn, fadeOut: m.fadeOut, srcStart: c.srcStart, baseDurationSec: m.baseDurationSec }; })
+          clips: clipMusic.map(m => { const c = cropToClip(m); return { ...c, id: mkId() }; })
         },
         // SFX — cropped
         { id: 'track-sfx-1', type: 'sfx', name: 'SFX', locked: false, muted: false, visible: true,
-          clips: clipSfx.map(s => { const c = cropToClip(s); return { id: mkId(), startSec: c.startSec, endSec: c.endSec, src: s.src, volume: s.volume, fadeIn: s.fadeIn, fadeOut: s.fadeOut, srcStart: c.srcStart, baseDurationSec: s.baseDurationSec }; })
+          clips: clipSfx.map(s => { const c = cropToClip(s); return { ...c, id: mkId() }; })
         },
       ];
 
@@ -20185,126 +20372,38 @@ const NLE = {
         this._pendingClip = clip;
         // Also try reloading the iframe to trigger ready
         const iframe = document.getElementById('shorts-preview-iframe');
-        if (iframe && !iframe.src.includes('/shorts-player')) {
-          iframe.src = '/shorts-player';
+        if (iframe && !iframe.src.includes('/shorts-player.html')) {
+          iframe.src = '/shorts-player.html';
         }
       }
     },
 
-    _buildClipPayload(clip) {
-      // Use saved main state for filtering if in clip mode, else current state
-      const src = this._savedMainState || {};
-      const mainTracks = src.tracks || NLE.sm.getState().tracks || [];
-      const videoSrc = NLE.sm.getState().videoSrc || (src.videoSrc || '');
-      const clipTitles = clip.titleObjects || mainTracks.filter(t => t.type === 'title').flatMap(t => t.clips).filter(t => t.endSec >clip.startSec && t.startSec < clip.endSec);
-      const clipBrolls = clip.brollObjects || mainTracks.filter(t => t.type === 'broll').flatMap(t => t.clips).filter(b => b.endSec >clip.startSec && b.startSec < clip.endSec);
-      // ShortsExport: finalY = posY (no default offset — styles self-center).
-      // posY=0 → style's default position. Slider moves from there.
-      // Clamp to keep within 1080x1920 frame.
-      const adjustedTitles = clipTitles.map(t => ({
-        ...t,
-        posX: Math.max(-440, Math.min(440, t.posX || 0)),
-        posY: Math.max(-760, Math.min(760, t.posY || 0)),
-      }));
-      const adjustedBrolls = clipBrolls;
-
-      // Zooms: from clip objects or current state tracks
-      const clipZooms = clip.zoomObjects || (this._clipMode
-        ? NLE.sm.getState().tracks.filter(t => t.type === 'zoom').flatMap(t => t.clips)
-        : []);
-
-      // Music + SFX: em clip mode, ler do estado LIVE (tracks foram substituidas pelos
-      // clips do short — user edits de volume/fade refletem ali). Fora de clip mode,
-      // usa savedMainState se houver, ou o proprio live. Sem isso, edicoes em fade/volume
-      // de musica/sfx no player dos shorts nunca chegavam ao player (bug).
-      const stateForAudio = this._clipMode
-        ? NLE.sm.getState()
-        : (this._savedMainState || NLE.sm.getState());
-      const allMusic = (stateForAudio.musicTracks || []).concat(
-        (stateForAudio.tracks || []).filter(t => t.type === 'music').flatMap(t => t.clips || [])
-      );
-      const allSfx = (stateForAudio.sfx || []).concat(
-        (stateForAudio.tracks || []).filter(t => t.type === 'sfx').flatMap(t => t.clips || [])
-      );
-      const clipMusic = allMusic.filter(m => m.endSec > clip.startSec && m.startSec < clip.endSec);
-      const clipSfx = allSfx.filter(s => s.endSec > clip.startSec && s.startSec < clip.endSec);
-
-      // Main-video audio (volume / fade / muted) — same props the main timeline
-      // already sends tO motor de navegador; shorts now apply them too.
-      const videoClipForAudio = (stateForAudio.tracks || []).filter(t => t.type === 'video').flatMap(t => t.clips || [])[0];
-      return {
-        videoSrc,
-        startSec: clip.startSec,
-        endSec: clip.endSec,
-        style: clip.style,
-        videoVolume: videoClipForAudio?.volume !== undefined ? videoClipForAudio.volume : 1,
-        videoFadeIn: videoClipForAudio?.fadeIn || 0,
-        videoFadeOut: videoClipForAudio?.fadeOut || 0,
-        videoMuted: !!videoClipForAudio?.muted,
-        musicTracks: clipMusic,
-        sfx: clipSfx,
-        // Captions: sempre do transcript completo, filtrado pelo range DESTE clip.
-        // (Bug antigo: em clipMode usava tracks filtrados pro clip atualmente editado,
-        // e ao preview outro clip retornava captions fora do range — aparecia vazio.)
-        captions: (this._clipMode && this._activeIndex === clip.index
-          ? NLE.sm.getState().tracks.filter(t => t.type === 'caption').flatMap(t => t.clips)
-          : (this._captions || []).filter(c => c.endSec > clip.startSec && c.startSec < clip.endSec)
-        ).map(c => ({ startSec: c.startSec, endSec: c.endSec, text: c.text, subStyle: c.subStyle,
-          ...(c.enfase ? { enfase: true } : {}),
-          ...(c.font1 ? { font1: c.font1 } : {}), ...(c.font2 ? { font2: c.font2 } : {}), ...(c.font3 ? { font3: c.font3 } : {}),
-        })),
-        titles: adjustedTitles,
-        brolls: adjustedBrolls,
-        zooms: clipZooms.map(z => ({
-          startSec: z.startSec, endSec: z.endSec,
-          direction: z.direction || 'in',
-          intensity: z.intensity || 1.3,
-          originX: z.originX ?? 50, originY: z.originY ?? 40,
-          easing: z.easing || 'easeInOut',
-        })),
-        faceX: 50,
-        faceY: 35,
-        hookText: clip.topic,
-        captionSize: (document.getElementById('ssm-caption-size') || {}).value || 'large',
-        accentColor: NLE.sm.getState().accentColor || (document.getElementById('ssm-accent') || {}).value || '#E8940A',
-        captionBottomPct: clip._captionBottomPct ?? 12,
-        showProgressBar: NLE.sm.getState().showProgressBar || false,
-        // Caption style properties from editor state
-        captionStyle: NLE.sm.getState().captionStyle || 'words',
-        captionKaraoke: NLE.sm.getState().captionKaraoke !== undefined ? NLE.sm.getState().captionKaraoke : true,
-        captionFont: NLE.sm.getState().captionFont || 'Montserrat',
-        captionFontSize: NLE.sm.getState().captionFontSize || 100,
-        captionColor: NLE.sm.getState().captionColor || '#FFFFFF',
-        captionHighlightColor: NLE.sm.getState().captionHighlightColor || '#E8940A',
-        captionBg: NLE.sm.getState().captionBg !== undefined ? NLE.sm.getState().captionBg : true,
-        captionMaxLines: NLE.sm.getState().captionMaxLines || 2,
-        captionX: NLE.sm.getState().captionX || 0,
-        captionY: NLE.sm.getState().captionY || 0,
-      };
+    async _sendClipToPlayer(clip, update=false) {
+      const frame=document.getElementById('shorts-preview-iframe');
+      if (!frame?.contentWindow || !this._clipMode || this._activeIndex!==clip.index) return;
+      const seq=this._previewSeq=(this._previewSeq||0)+1;
+      const send=data=>frame.contentWindow.postMessage(data,location.origin);
+      if (!update) send({type:'stop'});
+      try {
+        const state=NLE.sm.getState();
+        const tracks=type=>state.tracks.filter(t=>t.type===type).flatMap(t=>t.clips)
+          .map(({peaks,...c})=>c);
+        const ajustes={titleObjects:tracks('title'), brollObjects:tracks('broll'),
+          zoomObjects:tracks('zoom'), _splitCaptions:tracks('caption'),
+          musicObjects:tracks('music'), sfxObjects:tracks('sfx')};
+        for (const key of Object.keys(state)) if (key.startsWith('caption')) ajustes['_'+key]=state[key];
+        const res=await fetch('/api/render-short/preview',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({startSec:clip.startSec,endSec:clip.endSec,ajustes})});
+        const cfg=await res.json();
+        if (seq!==this._previewSeq || !this._clipMode || this._activeIndex!==clip.index) return;
+        if (!res.ok) throw new Error(cfg.error);
+        send({type:update?'updateClip':'loadClip',cfg,inicio:clip.startSec,x:clip.faceX??50,y:clip.faceY??35});
+      } catch(e) { if(seq===this._previewSeq) NLE.showToast('Prévia do Short — '+e.message,true); }
     },
 
-    // Load clip from scratch — seeks to 0 and plays (use when switching clips)
-    _sendClipToPlayer(clip) {
-      const iframe = document.getElementById('shorts-preview-iframe');
-      if (!iframe?.contentWindow) return;
-      const payload = this._buildClipPayload(clip);
-      iframe.contentWindow.postMessage({ type: 'loadClip', clip: payload }, '*');
-      // Retry after a short delay in case the player wasn't fully ready
-      if (!this._playerReady) {
-        setTimeout(() => {
-          iframe.contentWindow.postMessage({ type: 'loadClip', clip: payload }, '*');
-        }, 500);
-        setTimeout(() => {
-          iframe.contentWindow.postMessage({ type: 'loadClip', clip: payload }, '*');
-        }, 1500);
-      }
-    },
-
-    // Update clip in-place — keeps current playback position (use for property edits)
     _updateClipInPlayer(clip) {
-      const iframe = document.getElementById('shorts-preview-iframe');
-      if (!iframe?.contentWindow) return;
-      iframe.contentWindow.postMessage({ type: 'updateClip', clip: this._buildClipPayload(clip) }, '*');
+      clearTimeout(this._atualizaShort);
+      this._atualizaShort=setTimeout(()=>this._sendClipToPlayer(clip,true),120);
     },
 
     togglePlay() {
@@ -21424,45 +21523,19 @@ const NLE = {
     },
 
     async renderAll() {
-      // PARA AQUI, de propósito. Este caminho renderiza via motor de navegador
-      // (composição ShortsExport) e os pacotes @motor de navegador saíram do
-      // package.json quando o MotionCore assumiu — a chamada vai falhar
-      // sempre, depois de salvar o projeto e sincronizar, ou seja, gastando
-      // o tempo de quem clicou. Falhar em 0s com o motivo é melhor que
-      // falhar em 2min sem ele.
-      // Os shorts ficaram para depois por decisão de escopo; quando forem
-      // portados pro MotionCore, é só remover este bloco.
-      NLE.showToast('Render de shorts ainda não foi portado pro nosso motor — '
-        + 'ele dependia do motor de navegador, que saiu do projeto. Os cortes ficam salvos; '
-        + 'renderize o vídeo cheio por enquanto.', true);
-      return;
-
-      /* eslint-disable no-unreachable */
-      const activeClips = this._clips.filter(c => !c._disabled);
-      if (activeClips.length === 0) { NLE.showToast('Nenhum clip selecionado', true); return; }
-
-      // Exit clip mode and save before rendering
       if (this._clipMode) this.exitClipMode();
-      await NLE.save();
-      await fetch(`${API_BASE}/api/sync (removido)`, { method: 'POST' });
-
-      const savedTracks = NLE.sm.getState().tracks;
+      const activeClips = this._clips.filter(c => !c._disabled);
+      if (!activeClips.length) return NLE.showToast('Nenhum corte selecionado', true);
+      if (NLE.liveSync.conflicted || NLE.liveSync.fingerprint() !== NLE.liveSync.savedFingerprint) {
+        return NLE.showToast('Salve as alterações com Ctrl+S antes de exportar os Shorts.', true);
+      }
       const opts = {
-        clips: activeClips.map(c => {
-          const clipTitles = c.titleObjects || savedTracks.filter(t => t.type === 'title').flatMap(t => t.clips).filter(t => t.endSec >c.startSec && t.startSec < c.endSec);
-          const clipBrolls = c.brollObjects || savedTracks.filter(t => t.type === 'broll').flatMap(t => t.clips).filter(b => b.endSec >c.startSec && b.startSec < c.endSec);
-          return {
-            startSec: c.startSec,
-            endSec: c.endSec,
-            style: c.style,
-            topic: c.topic,
-            titles: clipTitles,
-            brolls: clipBrolls,
-            captionSize: (document.getElementById('ssm-caption-size') || {}).value || 'large',
-            accentColor: NLE.sm.getState().accentColor || (document.getElementById('ssm-accent') || {}).value || '#E8940A',
-          };
-        }),
-        crf: parseInt((document.getElementById('ssm-crf') || {}).value || '18'),
+        revision: NLE.liveSync.revision,
+        clips: activeClips.map(c => ({
+          index:c.index, startSec:c.startSec, endSec:c.endSec, topic:c.topic,
+          faceX:c.faceX, faceY:c.faceY, hookText:c.hookText, topText:c.topText,
+          accentColor:NLE.sm.getState().accentColor,
+        })),
       };
 
       document.getElementById('ssm-render-btn').style.display = 'none';
@@ -21470,7 +21543,7 @@ const NLE = {
       if (cancelBtn) cancelBtn.style.display = '';
       const statusEl = document.getElementById('ssm-render-status');
       statusEl.style.display = '';
-      document.getElementById('ssm-render-text').textContent = 'Iniciando batch render...';
+      document.getElementById('ssm-render-text').textContent = 'Preparando cortes…';
       document.getElementById('ssm-render-text').style.color = '#ccc';
 
       try {
@@ -21521,25 +21594,20 @@ const NLE = {
             if (item && res.status === 'done') item.style.borderColor = '#4CAF50';
             if (item && res.status === 'error') item.style.borderColor = '#F44336';
           }
-        } else if (data.status === 'done') {
-          const doneCount = (data.results || []).filter(r => r.status === 'done').length;
-          textEl.textContent = `Pronto! ${doneCount}/${data.total} shorts (${data.elapsed})`;
-          textEl.style.color = '#4CAF50';
+        } else if (data.status === 'done' || data.status === 'error') {
+          const resumo = (data.completed || 0) + '/' + data.total + ' Shorts exportados';
+          textEl.textContent = resumo + (data.error ? ' · ' + data.error : ' · pasta renders');
+          textEl.style.color = data.error ? '#ffad66' : '#4CAF50';
           this._resetButtons();
-          if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
-          NLE.showToast(`${doneCount} shorts exportados!`);
-          for (const res of (data.results || [])) {
-            const item = document.querySelector(`.ssm-clip[data-index="${res.index}"]`);
-            if (item) {
-              if (res.status === 'done') { item.style.borderColor = '#4CAF50'; const meta = item.querySelector('.ssm-meta'); if (meta) meta.innerHTML += `<span style="color:#4CAF50">${res.fileSize}</span>`; }
-              if (res.status === 'error') { item.style.borderColor = '#F44336'; const meta = item.querySelector('.ssm-meta'); if (meta) meta.innerHTML += `<span style="color:#F44336">erro</span>`; }
-            }
+          clearInterval(this._pollTimer);
+          this._pollTimer = null;
+          NLE.showToast(resumo, !!data.error);
+          for (const res of data.results || []) {
+            const item = document.querySelector('.ssm-clip[data-index="' + res.index + '"]');
+            if (!item) continue;
+            item.style.borderColor = res.error ? '#F44336' : '#4CAF50';
+            item.title = res.error || res.nome + ' · ' + res.fileSize;
           }
-        } else if (data.status === 'error') {
-          textEl.textContent = `Erro: ${data.error}`;
-          textEl.style.color = '#F44336';
-          this._resetButtons();
-          if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
         } else if (data.status === 'cancelled') {
           textEl.textContent = 'Cancelado';
           textEl.style.color = '#F44336';
@@ -21631,6 +21699,10 @@ setTimeout(() => { if (NLE.mediaLib && NLE.mediaLib.render) NLE.mediaLib.render(
 <script src="/klipe-higgsfield.js"></script>
 <script src="/klipe-updates.js"></script>
 <link rel="stylesheet" href="/klipe-workspace.css">
-<script src="/klipe-workspace.js"></script>
+<link rel="stylesheet" href="/klipe-cortes.css">
+<script src="/klipe-cortes.js"></script>
+<script src="/klipe-workspace.js?v=shorts3"></script>
+<script src="/klipe-cena.js?v=16"></script>
+<script src="/klipe-curva.js"></script>
 </body>
 </html>

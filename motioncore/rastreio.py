@@ -330,11 +330,15 @@ def zoom_em(cfg: dict, t: float) -> tuple[float, float]:
     que contem t vence; zooms nunca somam."""
     for z in cfg.get("zooms") or []:
         s, e = float(z["startSec"]), float(z["endSec"])
-        if e <= s or not s <= t <= e:
+        if e <= s or not s <= t < e:
             continue
         p = min(1.0, max(0.0, (t - s) / (e - s)))
         i = float(z.get("intensity", 1)) - 1.0
         d = z.get("direction")
+        if d == 'framing':
+            from .camera_grade import framing
+            scale, _, dy = framing(z, t)
+            return scale, 50 - 100*dy/((scale-1)*cfg.get('height',1920)) if scale!=1 else 50
         if d == "slowIn":
             v = i * p ** 1.7
         elif d == "breathe":
@@ -373,6 +377,12 @@ def tela(cfg: dict, t: float, xn: float, yn: float) -> tuple[float, float]:
     if abs(z - 1) > 1e-9:
         x = x * z - W * (z - 1) / 2
         y = y * z - H * (z - 1) * oy / 100
+    active = next((c for c in cfg.get('zooms',[]) if c['startSec']<=t<c['endSec']),{})
+    if active.get('direction')=='framing':
+        from .camera_grade import framing
+        scale, dx, dy = framing(active,t)
+        x = (xn-.5)*W*scale + W/2 + dx
+        y = (yn-.5)*H*scale + H/2 + dy
     tf = normalize(clipe_em(cfg, t), W, H)
     if tf != normalize({}, W, H):
         x, y = project_point(tf, W, H, x, y)

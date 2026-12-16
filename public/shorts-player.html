@@ -1,0 +1,67 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<style>body{margin:0;background:black;color:white;font:14px system-ui}canvas{width:100vw;height:100vh;object-fit:contain;display:block}output{position:absolute;left:6%;top:46%}</style>
+<canvas></canvas><output></output>
+<script src="/klipe_player.js?v=20261214sync9"></script>
+<script>
+const tela=document.querySelector('canvas'), aviso=document.querySelector('output');
+const avisar=(type,props={})=>parent.postMessage({type,...props},location.origin);
+let player, geracao=0, pronto=false;
+function parar(){
+  geracao++;
+  pronto=false;
+  if(player){player.destruir();player.video?.remove();player=null;}
+  tela.style.visibility='hidden';
+  aviso.textContent='Preparando prévia…';
+}
+function tocar(){
+  if(!pronto)return;
+  if(player.tocando) player.pause();
+  else {
+    if(player.t>=player.duracao-1/player.cfg.fps) player.seek(0);
+    player.play();
+  }
+  avisar('shortsPlayState',{playing:player.tocando});
+}
+tela.onclick=tocar;
+addEventListener('message',async e=>{
+  if(e.origin!==location.origin||e.source!==parent||!e.data)return;
+  const d=e.data;
+  if(d.type==='stop')return parar();
+  if(d.type==='toggle')return tocar();
+  if(d.type==='pause')return player?.pause();
+  if(d.type==='seek')return player?.seek(d.frame/30);
+  if(d.type==='setSpeed')return player?.velocidade(d.rate);
+  if(!['loadClip','updateClip'].includes(d.type))return;
+  if(d.type==='updateClip' && pronto && player.cfg.videoSrc===d.cfg.videoSrc){
+    player.cfg=d.cfg;
+    player.duracao=d.cfg.videoDuration;
+    player.janelaShort={inicio:d.inicio,x:d.x,y:d.y};
+    player.invalidarLegendas();
+    player.seek(player.t);
+    return;
+  }
+  parar();
+  const seq=geracao;
+  try {
+    const p=player=new KlipePlayer(tela,d.cfg);
+    p.janelaShort={inicio:d.inicio,x:d.x,y:d.y};
+    await p.carregar();
+    if(seq!==geracao)return;
+    p.aoAtualizar=t=>{
+      if(seq!==geracao)return;
+      if(p.tocando && (t>=p.duracao || p.video.ended)){
+        p.pause();
+        avisar('shortsPlayState',{playing:false});
+        p.seek(Math.max(0,p.duracao-1/p.cfg.fps));
+        return;
+      }
+      avisar('shortsFrameUpdate',{frame:t*30});
+    };
+    p.seek(0);
+    pronto=true;
+    tela.style.visibility='visible';
+    aviso.textContent='';
+  } catch(err){if(seq===geracao)aviso.textContent=err.message;}
+});
+avisar('shortsPlayerReady');
+</script></html>

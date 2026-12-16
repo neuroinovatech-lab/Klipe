@@ -80,12 +80,11 @@ def merge(titulos: list[tuple[Path, float, float]], destino: Path,
     tmp.mkdir(exist_ok=True)
     total_frames = round(duracao * fps)
 
-    # ordena por tempo e descarta sobreposição (a fita é sequencial: dois
+    # ordena por tempo e detecta sobreposição (a fita é sequencial: dois
     # títulos ao mesmo tempo não cabem num arquivo só)
     itens = sorted(titulos, key=lambda x: x[1])
     fita: list[tuple[Path, int, int]] = []      # (arquivo, frame_inicial, n_frames)
     cursor = 0
-    sobrepostos = 0
     for caminho, ini, _fim in itens:
         n = _frames(Path(caminho), ffmpeg)
         if not n:
@@ -93,12 +92,10 @@ def merge(titulos: list[tuple[Path, float, float]], destino: Path,
             return None
         f_ini = round(float(ini) * fps)
         if f_ini < cursor:
-            sobrepostos += 1
-            continue
+            log("    merge: sobreposição detectada, preservando todas as entradas")
+            return None
         fita.append((Path(caminho), f_ini, n))
         cursor = f_ini + n
-    if sobrepostos:
-        log(f"    merge: {sobrepostos} titulo(s) sobrepostos ficam como entrada separada")
     if not fita:
         return None
     if cursor > total_frames:

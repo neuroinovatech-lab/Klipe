@@ -256,7 +256,7 @@
     }catch(e){status(e.message);}
   }
 
-  NLE.som={mount(host){
+  NLE.som={trilhaLivre, narracao:()=>pronto.narracao?.clip, mount(host){
     if(!host)return;
     if(!host.contains(panel))host.append(panel);
     if(!ocupado){

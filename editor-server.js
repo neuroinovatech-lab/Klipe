@@ -747,6 +747,22 @@ const server = http.createServer(comRede(async (req, res) => {
     return res.end("O Klipe roda sem login e por isso so aceita conexao local.");
   }
   req.user = auth.getRequestUser(req) || { username: "local", role: "admin" };
+  if (url.pathname === '/api/desktop/preview-proxy' && process.env.KLIPE_DESKTOP_TOKEN) {
+    if (req.method !== 'POST' || req.headers['x-klipe-preview'] !== '1' || !_projeto) {
+      res.writeHead(400); return res.end();
+    }
+    try {
+      const data = await require('./desktop-proxy.js').preview(
+        PUBLIC_DIR, _projeto, readConfig().videoSrc, ffbin,
+        url.searchParams.get('size'), url.searchParams.has('create'));
+      res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'});
+      res.end(JSON.stringify(data));
+    } catch (error) {
+      console.warn('[Prévia]', error.message);
+      res.writeHead(422); res.end('Não foi possível preparar a prévia.');
+    }
+    return;
+  }
   if (await updateAPI(req, res, url)) return;
   if (updateAPI.isUpdating() && req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(409, {'Content-Type': 'application/json'});
@@ -3688,7 +3704,7 @@ ${connectedClips}            </asset-clip>
         const projT = path.join(projDir, "transcription.json");
         if (fs.existsSync(projT)) transcriptionPath = projT;
       }
-      if (!transcriptionPath) {
+      if (!transcriptionPath && !_projeto) {
         const rootT = path.join(__dirname, "public", "transcription.json");
         if (fs.existsSync(rootT)) transcriptionPath = rootT;
       }
@@ -3696,6 +3712,26 @@ ${connectedClips}            </asset-clip>
         transcription = JSON.parse(fs.readFileSync(transcriptionPath, "utf-8"));
       }
 
+      if (!Array.isArray(transcription)) transcription=transcription.segments||transcription.captions||[];
+      if (config.captions?.length) {
+        transcription=config.captions.map(c=>({start:c.startSec,end:c.endSec,text:c.text,words:c.words||[]}));
+      } else if (config.keepRanges?.length) {
+        const atual=[];
+        let offset=0;
+        for (const [a,b] of config.keepRanges) {
+          for(const c of transcription){
+            if(c.end<=a||c.start>=b)continue;
+            const words=(c.words||[]).filter(w=>w.end>a&&w.start<b).map(w=>({...w,
+              start:offset+Math.max(w.start,a)-a,end:offset+Math.min(w.end,b)-a}));
+            if(c.words?.length&&!words.length)continue;
+            if(!c.words?.length&&(c.start<a||c.end>b))continue;
+            atual.push({start:offset+Math.max(a,c.start)-a,end:offset+Math.min(c.end,b)-a,
+              text:words.length?words.map(w=>w.text).join(' '):c.text,words});
+          }
+          offset+=b-a;
+        }
+        transcription=atual;
+      }
       // --- HELPERS: snap em fronteiras de caption (Whisper) com bonus pra fim de frase
       // Captions do Whisper já vêm cortadas em pausas naturais (palavras inteiras).
       // Caption boundaries (cap.start/cap.end) são EXATAS no tempo do áudio.
@@ -4475,156 +4511,24 @@ ${connectedClips}            </asset-clip>
     return;
   }
 
+  if (url.pathname === "/api/cena-html" && req.method === "POST") {
+    res.setHeader("Content-Type","application/json; charset=utf-8");
+    try {
+      const dados = await readJsonBody(req);
+      const cena = await require("./cena-api").gerar(_configPath,dados,ffbin);
+      res.end(JSON.stringify(cena));
+    } catch(e) {
+      res.statusCode = 400;
+      res.end(JSON.stringify({error:e.stderr ? String(e.stderr).slice(-300) : e.message}));
+    }
+    return;
+  }
+
   // ── BATCH RENDER SHORTS ──
-  if (url.pathname === "/api/render-shorts-batch" && req.method === "POST") {
-    // Em fila, nao em paralelo: cada short ja usa a GPU inteira no encode, e
-    // dois ao mesmo tempo so disputam o mesmo recurso e terminam depois.
-    let corpo = "";
-    req.on("data", c => corpo += c);
-    req.on("end", async () => {
-      try {
-        const o = JSON.parse(corpo || "{}");
-        const clipes = Array.isArray(o.clips) ? o.clips : [];
-        if (!clipes.length) {
-          res.writeHead(400, {"Content-Type":"application/json"});
-          return res.end(JSON.stringify({ ok: false, error: "nenhum clipe" }));
-        }
-        global._shortsRender = { status: "rendering", total: clipes.length, completed: 0,
-                                 startedAt: Date.now(), logTail: [], error: null };
-        res.writeHead(200, {"Content-Type":"application/json"});
-        res.end(JSON.stringify({ ok: true, total: clipes.length }));
-
-        for (let i = 0; i < clipes.length; i++) {
-          if (global._shortsRender.cancelado) break;
-          const c = clipes[i];
-          const nome = `short_${String(i + 1).padStart(2, "0")}_${Date.now()}.mp4`;
-          const args = ["montar_short.py", _configPath,
-                        "--inicio", String(Number(c.startSec) || 0),
-                        "--fim", String(Number(c.endSec) || 0),
-                        "--saida", nome,
-                        "--face-x", String(Number(c.faceX) || 50),
-                        "--face-y", String(Number(c.faceY) || 35),
-                        "--crf", String(Number(o.crf) || 18)];
-          if (c.topic) args.push("--gancho", String(c.topic));
-          if (c.accentColor) args.push("--cor", String(c.accentColor));
-          global._shortsRender.logTail.push(`short ${i + 1}/${clipes.length}: ${nome}`);
-          await new Promise(ok => {
-            const ch = spawn(pythonExe(), args, { cwd: __dirname, stdio: ["ignore", "pipe", "pipe"] });
-            global._shortsRender.childProcess = ch;
-            const anota = d => {
-              const s = d.toString().trim();
-              if (s) { console.log("[Short]", s.slice(0, 120));
-                       global._shortsRender.logTail.push(s.slice(0, 200));
-                       if (global._shortsRender.logTail.length > 40) global._shortsRender.logTail.shift(); }
-            };
-            ch.stdout.on("data", anota); ch.stderr.on("data", anota);
-            ch.on("close", code => { if (code === 0) global._shortsRender.completed++; ok(); });
-          });
-        }
-        global._shortsRender.status = "done";
-        global._shortsRender.elapsed = Math.round((Date.now() - global._shortsRender.startedAt) / 1000);
-      } catch (e) {
-        if (global._shortsRender) { global._shortsRender.status = "error"; global._shortsRender.error = e.message; }
-      }
-    });
-    return;
-  }
-
-  // ── RENDER SHORTS ──
-  if (url.pathname === "/api/render-short" && req.method === "POST") {
-    // Um short e um render do Klipe de um PEDACO, noutro enquadramento — nao
-    // uma composicao a parte. Por isso aqui so monta o pedido; quem recorta,
-    // deriva o projeto e chama o forge_render e o montar_short.py.
-    let corpo = "";
-    req.on("data", c => corpo += c);
-    req.on("end", () => {
-      try {
-        const o = JSON.parse(corpo || "{}");
-        const ini = Number(o.startSec) || 0;
-        const fim = Number(o.endSec) || 0;
-        if (fim <= ini) {
-          res.writeHead(400, {"Content-Type":"application/json"});
-          return res.end(JSON.stringify({ ok: false, error: "fim tem que ser maior que inicio" }));
-        }
-        const nome = (o.output || `short_${Date.now()}.mp4`).replace(/[^\w.-]/g, "");
-        const args = ["montar_short.py", _configPath,
-                      "--inicio", String(ini), "--fim", String(fim), "--saida", nome,
-                      "--face-x", String(Number(o.faceX) || 50),
-                      "--face-y", String(Number(o.faceY) || 35),
-                      "--crf", String(Number(o.crf) || 18)];
-        if (o.hookText) args.push("--gancho", String(o.hookText));
-        if (o.topText) args.push("--topo", String(o.topText));
-        if (o.accentColor) args.push("--cor", String(o.accentColor));
-
-        global._shortsRender = { status: "rendering", outputName: nome, total: 1, completed: 0,
-                                 startedAt: Date.now(), logTail: [], error: null };
-        const child = spawn(pythonExe(), args, { cwd: __dirname, stdio: ["ignore", "pipe", "pipe"] });
-        global._shortsRender.childProcess = child;
-        const anota = d => {
-          const s = d.toString().trim();
-          if (!s) return;
-          console.log("[Short]", s.slice(0, 120));
-          global._shortsRender.logTail.push(s.slice(0, 200));
-          if (global._shortsRender.logTail.length > 40) global._shortsRender.logTail.shift();
-        };
-        child.stdout.on("data", anota);
-        child.stderr.on("data", anota);
-        child.on("close", code => {
-          global._shortsRender.status = code === 0 ? "done" : "error";
-          global._shortsRender.completed = code === 0 ? 1 : 0;
-          if (code !== 0) global._shortsRender.error = `saiu ${code}`;
-          global._shortsRender.elapsed = Math.round((Date.now() - global._shortsRender.startedAt) / 1000);
-        });
-        res.writeHead(200, {"Content-Type":"application/json"});
-        res.end(JSON.stringify({ ok: true, nome }));
-      } catch (e) {
-        res.writeHead(500, {"Content-Type":"application/json"});
-        res.end(JSON.stringify({ ok: false, error: e.message }));
-      }
-    });
-    return;
-  }
-
-  // Shorts render status (works for both single and batch)
-  if (url.pathname === "/api/render-short/status" && req.method === "GET") {
-    const r = global._shortsRender;
-    if (!r) {
-      res.writeHead(200, {"Content-Type": "application/json"});
-      res.end(JSON.stringify({ status: "idle" }));
-      return;
-    }
-    const elapsed = ((Date.now() - r.startedAt) / 1000).toFixed(0);
-    res.writeHead(200, {"Content-Type": "application/json"});
-    res.end(JSON.stringify({
-      status: r.status,
-      elapsed: elapsed + "s",
-      total: r.total || 1,
-      completed: r.completed || 0,
-      current: r.current || 0,
-      currentTopic: r.currentTopic || "",
-      outputName: r.outputName,
-      fileSize: r.fileSize,
-      error: r.error,
-      results: r.results || [],
-    }));
-    return;
-  }
-
-  // Cancel shorts render
-  if (url.pathname === "/api/render-short/cancel" && req.method === "POST") {
-    if (global._shortsRender && global._shortsRender.status === "rendering") {
-      global._shortsRender.cancelled = true;
-      global._shortsRender.status = "cancelled";
-      if (global._shortsRender.childProcess) {
-        try { global._shortsRender.childProcess.kill("SIGTERM"); } catch(e) {}
-      }
-      res.writeHead(200, {"Content-Type": "application/json"});
-      res.end(JSON.stringify({ ok: true, message: "Shorts render cancelled" }));
-    } else {
-      res.writeHead(200, {"Content-Type": "application/json"});
-      res.end(JSON.stringify({ ok: true, message: "No shorts render running" }));
-    }
-    return;
+  if ((req.method === "POST" && ["/api/render-shorts-batch", "/api/render-short",
+        "/api/render-short/preview", "/api/render-short/cancel"].includes(url.pathname)) ||
+      (req.method === "GET" && url.pathname === "/api/render-short/status")) {
+    return require("./shorts-api").atender(req, res, url.pathname, _configPath, pythonExe);
   }
 
   // Serve editor HTML

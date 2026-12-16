@@ -26,7 +26,11 @@ Uso:
 """
 from __future__ import annotations
 
+from timeline_short import derivar, validar_render
 import argparse
+import hashlib
+import os
+import uuid
 import json
 import subprocess
 import sys
@@ -80,75 +84,60 @@ def _recorta(origem: Path, destino: Path, inicio: float, dur: float,
         raise RuntimeError(f"corte falhou: {r.stderr[-400:]}")
 
 
-def _na_janela(itens, ini: float, fim: float, campos=("startSec", "endSec")):
-    """Mantem o que aparece na janela e move para o tempo do trecho.
+def fonte_vertical(origem, pasta, inicio, dur, x, y):
+    """Um recorte por mídia e enquadramento. Só publicar arquivos completos."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    stat = origem.stat()
+    key = [1, origem.resolve().as_posix(), stat.st_size, stat.st_mtime_ns,
+           float(inicio), float(dur), float(x), float(y), LARGURA, ALTURA, FFMPEG]
+    digest = hashlib.sha256(json.dumps(key, default=str).encode()).hexdigest()[:32]
+    alvo = pasta / f"vertical_{digest}.mp4"
+    selo = alvo.with_suffix(".json")
 
-    Corta nas bordas em vez de descartar: uma legenda que comeca 0,2 s antes do
-    inicio do short e a primeira palavra que a pessoa ouve — jogar fora deixaria
-    o short mudo de texto justo na abertura.
-    """
-    a, b = campos
-    saida = []
-    for it in itens or []:
-        s, e = float(it.get(a, 0)), float(it.get(b, 0))
-        if e <= ini or s >= fim:
-            continue
-        novo = dict(it)
-        novo[a] = round(max(0.0, s - ini), 3)
-        novo[b] = round(min(fim, e) - ini, 3)
-        if novo[b] - novo[a] <= 0.05:
-            continue
-        # legenda tem palavras com tempo proprio
-        if isinstance(it.get("words"), list):
-            pal = []
-            for w in it["words"]:
-                ws, we = float(w.get("start", 0)), float(w.get("end", 0))
-                if we <= ini or ws >= fim:
-                    continue
-                pal.append({**w, "start": round(max(0.0, ws - ini), 3),
-                            "end": round(min(fim, we) - ini, 3)})
-            novo["words"] = pal
-        saida.append(novo)
-    return saida
+    def assinatura():
+        st = alvo.stat()
+        return [st.st_size, st.st_mtime_ns]
+
+    try:
+        if json.loads(selo.read_text(encoding="ascii")) == assinatura() and alvo.stat().st_size:
+            print("[Short] REUSO da fonte vertical")
+            return alvo
+    except (OSError, ValueError):
+        pass
+    tmp = pasta / f"{uuid.uuid4().hex}.mp4"
+    try:
+        _recorta(origem, tmp, inicio, dur, x, y)
+        atual = origem.stat()
+        if (stat.st_size, stat.st_mtime_ns) != (atual.st_size, atual.st_mtime_ns):
+            raise RuntimeError("A fonte mudou durante o recorte")
+        os.replace(tmp, alvo)
+        selo.write_text(json.dumps(assinatura()), encoding="ascii")
+    finally:
+        tmp.unlink(missing_ok=True)
+    return alvo
 
 
 def montar(config: Path, inicio: float, fim: float, saida: str,
            face_x: float = 50, face_y: float = 35,
            gancho: str = "", topo: str = "", cor: str = "#FF6B00",
-           crf: int = 18) -> Path:
+           crf: int = 18, ajustes=None, projeto=None) -> Path:
     # absoluto desde o inicio: `config.parent` alimenta o relative_to(PUBLIC)
     # mais abaixo, e caminho relativo na entrada quebrava ali, longe daqui.
     config = Path(config).resolve()
-    cfg = json.loads(config.read_text(encoding="utf-8"))
-    dur = round(fim - inicio, 3)
-    if dur <= 0:
-        raise ValueError("fim tem que ser maior que inicio")
-
-    origem = PUBLIC / str(cfg["videoSrc"]).replace("\\", "/")
-    if not origem.exists():
-        raise FileNotFoundError(origem)
-
+    cfg = projeto if projeto is not None else json.loads(config.read_text(encoding="utf-8"))
+    novo = derivar(cfg, inicio, fim, ajustes)
+    validar_render(novo, PUBLIC)
+    dur = novo["videoDuration"]
+    origem = PUBLIC / cfg["videoSrc"]
     destino = config.parent / "shorts"
     destino.mkdir(parents=True, exist_ok=True)
-    clipe = destino / f"{Path(saida).stem}_fonte.mp4"
+
 
     print(f"[Short] recortando {inicio:.2f}s..{fim:.2f}s ({dur:.1f}s) "
           f"com foco em {face_x:.0f}%,{face_y:.0f}%")
-    _recorta(origem, clipe, inicio, dur, face_x, face_y)
+    clipe = fonte_vertical(origem, destino, inicio, dur, face_x, face_y)
 
-    novo = dict(cfg)
-    novo["videoSrc"] = str(clipe.relative_to(PUBLIC)).replace("\\", "/")
-    novo["videoDuration"] = dur
-    novo["width"], novo["height"] = LARGURA, ALTURA
-    novo["captions"] = _na_janela(cfg.get("captions"), inicio, fim)
-    novo["titles"] = _na_janela(cfg.get("titles"), inicio, fim)
-    novo["zooms"] = _na_janela(cfg.get("zooms"), inicio, fim)
-    novo["brolls"] = _na_janela(cfg.get("brolls"), inicio, fim)
-    novo["shapes"] = _na_janela(cfg.get("shapes"), inicio, fim)
-    novo["sfx"] = [{**s, "startSec": round(float(s["startSec"]) - inicio, 3)}
-                   for s in (cfg.get("sfx") or [])
-                   if inicio <= float(s.get("startSec", 0)) < fim]
-    novo["musicTracks"] = _na_janela(cfg.get("musicTracks"), inicio, fim)
+    novo["videoSrc"] = clipe.relative_to(PUBLIC).as_posix()
 
     # O gancho e o texto que segura os 2 primeiros segundos — e onde o short
     # ganha ou perde quem esta rolando o feed.
@@ -187,8 +176,10 @@ if __name__ == "__main__":
     ap.add_argument("--face-y", type=float, default=35)
     ap.add_argument("--gancho", default="")
     ap.add_argument("--topo", default="")
-    ap.add_argument("--cor", default="#FF6B00")
+    ap.add_argument("--cor", default="")
     ap.add_argument("--crf", type=int, default=18)
+    ap.add_argument("--snapshot", action="store_true")
     a = ap.parse_args()
+    dados = json.loads(sys.stdin.buffer.read()) if a.snapshot else {}
     montar(Path(a.config), a.inicio, a.fim, a.saida,
-           a.face_x, a.face_y, a.gancho, a.topo, a.cor, a.crf)
+           a.face_x, a.face_y, a.gancho, a.topo, a.cor, a.crf, dados.get("ajustes"), dados.get("projeto"))

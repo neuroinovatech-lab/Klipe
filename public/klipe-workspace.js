@@ -47,14 +47,40 @@
   modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', 'Espa\u00e7o de trabalho');
   const edit = button('Edi\u00e7\u00e3o', () => setMode('edit'));
   const review = button('Revis\u00e3o', () => setMode('review'));
+  const cuts = button('MP4 prontos', () => setMode('cuts'));
+  cuts.id = 'kw-classic-cuts';
+  cuts.disabled = true;
+  const viewer = window.KlipeCortes.create(() => setMode('edit'));
   edit.id = 'kw-classic-edit'; review.id = 'kw-classic-review';
   const full = button('Preview em tela cheia', fullscreen, 'maximize');
-  modes.append(edit, review); bar.append(modes, full); toolbar.after(bar);
+  const shorts=button('Shorts',()=>{
+    if(prefs.mode!=='edit') setMode('edit');
+    NLE.shortsPanel.toggleSidebar();
+    resize();
+  });
+  shorts.id='kw-shorts';
+  shorts.disabled=true;
+  modes.append(edit, review, shorts); bar.append(modes, full); toolbar.after(bar);
+  $('shorts-sidebar-main')?.querySelector('.ssm-header')?.append(cuts);
+  function syncShorts() {
+    const open = $('shorts-sidebar-main')?.classList.contains('open') || false;
+    edit.setAttribute('aria-pressed', String(!open && prefs.mode === 'edit'));
+    shorts.setAttribute('aria-pressed', String(open));
+    const current = new URL(location.href);
+    if (open) current.searchParams.set('aba', 'shorts');
+    else if (current.searchParams.get('aba') === 'shorts') current.searchParams.delete('aba');
+    else return;
+    if (current.href !== location.href) history.replaceState(history.state, '', current);
+  }
+  const sidebar = $('shorts-sidebar-main');
+  if (sidebar) new MutationObserver(syncShorts).observe(sidebar, {attributes: true, attributeFilter: ['class']});
+  window.dispatchEvent(new Event('klipe:workspace'));
 
   function apply() {
     const reviewing = prefs.mode === 'review';
-    edit.setAttribute('aria-pressed', String(!reviewing));
+    edit.setAttribute('aria-pressed', String(prefs.mode === 'edit' && !$('shorts-sidebar-main')?.classList.contains('open')));
     review.setAttribute('aria-pressed', String(reviewing));
+    cuts.setAttribute('aria-pressed', String(prefs.mode === 'cuts'));
     document.body.classList.toggle('kw-classic-review', reviewing);
     if (reviewing) {
       if (editHeight === null) editHeight = $('main-area').style.height;
@@ -64,7 +90,23 @@
     }
     resize();
   }
-  function setMode(mode) { prefs = normalize({mode}); apply(); remember(); }
+  function setMode(mode) {
+    if ($('shorts-sidebar-main')?.classList.contains('open')) NLE.shortsPanel.toggleSidebar();
+    if (mode === 'cuts') {
+      if (prefs.mode === 'cuts' || cuts.disabled) return;
+      viewer.open();
+      prefs = {...prefs, mode};
+    } else {
+      if (prefs.mode === 'cuts') viewer.close();
+      prefs = normalize({mode});
+      remember();
+    }
+    apply();
+    const current = new URL(location.href);
+    if (mode === 'cuts') current.searchParams.set('aba', 'cortes');
+    else if (current.searchParams.get('aba') === 'cortes') current.searchParams.delete('aba');
+    history.replaceState(history.state, '', current);
+  }
   async function fullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
     else if ($('preview-column').requestFullscreen) await $('preview-column').requestFullscreen();
@@ -84,4 +126,12 @@
   window.addEventListener('resize', apply);
   window.KlipeWorkspace = {reset: () => setMode('edit'), getState: () => ({...prefs})};
   remember(); apply();
+  function ready() {
+    shorts.disabled = false;
+    cuts.disabled = false;
+    if (url.searchParams.get('aba') === 'cortes') setMode('cuts');
+    else if (url.searchParams.get('aba') === 'shorts' && !sidebar?.classList.contains('open')) shorts.click();
+  }
+  if (typeof NLE !== 'undefined' && NLE.preview?.canvas) ready();
+  else window.addEventListener('klipe:editor-ready', ready, {once:true});
 })();

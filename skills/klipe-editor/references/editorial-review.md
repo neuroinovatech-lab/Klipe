@@ -18,6 +18,49 @@ When they requested a preview before rendering, deliver the editable preview fir
 For a new style, verify a representative short section before repeating it across
 the project; this need not become an extra approval step.
 
+## Edit the scene before adding effects
+
+Watch the lead-in, the change and its consequence. Identify the question,
+reveal or contrast the viewer should notice. Cut on a thought, gesture or
+change of focus. Use a J-cut to lead into the next idea or an L-cut to carry
+speech across supporting footage when it improves continuity. Preserve the
+speaker's meaning and room tone. Check both sides of a cut frame by frame for
+stale images, mask jumps, one-frame flashes and mismatched gaze or scale.
+
+Choose a primary focus for each beat. A title moving behind the speaker can
+already direct attention. Try that moment with dialogue alone before combining
+it with a punch-in, transition and impact. Give the viewer time to read the
+complete title. Match the movement, weight, contrast and timing of an approved
+reference while respecting the new speaker's cadence.
+
+## Sound design and review
+
+- Compare the reference at the same perceived speech level. Map the opening,
+  turning points and quiet spaces. Keep an approved opening independent of
+  title accents. Respect the requested music and dialogue choices.
+- Distinguish a chapter heading, key question or payoff from a routine caption.
+  Audition a purposeful accent on important reveals. A complaint about a
+  particular noise may call for a new timbre or timing. Compare the old cue,
+  a replacement and silence against the same dialogue. For a title sliding
+  into position, try placing a soft sweep's peak near maximum travel speed.
+  For a stamp, try a short attack as it lands. Avoid repeating one preset
+  mechanically across all titles.
+- Audition available effects in the scene. A low impact can establish the
+  opening, a whoosh follows movement, and a shutter can mark a freeze or
+  photograph. Repeated emphasis loses contrast. If an effect adds no useful
+  cue, leave the voice exposed. When a user flags a noise, identify its file
+  and time, then compare the passage with the suspect sound muted.
+- Align the audible attack or whoosh peak with the visual event. Subtract
+  the time to peak from the cue position. Listen across overlapping tails,
+  soften abrupt edges and leave consonants clear. Recheck in mono and on a
+  small speaker when available. Check the encoded mix for clipping and sync.
+  Report measured tests separately from listening tests.
+- For rendered clips in Cortes, work in local MP4 time, including any outro.
+  Where supported, regenerate the timeline in renders/cortes.json from the
+  same edit and mix events. Keep titles, voice peaks and isolated SFX aligned.
+  Verify each WAV against the sound in context. Preserve unrelated clips and
+  the main project. Keep course assets private unless sharing is authorized.
+
 ## Match a Moving Reference
 
 Compare at least entrance, settled state, and exit at equivalent speech timestamps.

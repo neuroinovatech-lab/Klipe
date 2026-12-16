@@ -1,5 +1,11 @@
 #cena-panel{width:100%;min-width:0;box-sizing:border-box;color:var(--text,#f1f5f9);padding:12px 14px;font:12px system-ui;letter-spacing:0}
 #cena-panel [hidden]{display:none!important}
+body.klipe-integrado .topbar-cc :is(.brand-lockup,[title="Novo projeto"],[title="Abrir projeto"],[title="Salvar projeto"]),
+body.klipe-integrado #kw-ia{display:none!important}
+@media(max-width:1100px){
+  body.klipe-integrado .toolbar.topbar-cc{padding-inline:5px!important;gap:4px!important}
+  body.klipe-integrado .topbar-cc .tb-group{gap:3px!important;padding-inline:2px!important}
+}
 #ml-list>#cena-panel{grid-column:1/-1;align-self:start}
 #cena-panel label{display:block;margin:10px 0}
 #cena-panel .cena-check{display:flex;align-items:center;gap:6px;margin:8px 0}
@@ -43,3 +49,59 @@
 #cena-panel .cena-fotos img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover}
 #cena-panel .cena-fotos span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);padding:1px 4px;border-radius:3px;font-size:11px;font-variant-numeric:tabular-nums}
 #cena-panel .cena-fotos button{position:absolute;top:3px;right:3px;width:22px;height:22px;padding:0;line-height:1;border-radius:50%;background:rgba(0,0,0,.75)}
+
+#ia-studio,#ia-som{--lime:#cdff66;--line:#303644;--muted:#a7b0bf;box-sizing:border-box;color:#f5f6fa;background:#101217;border:0;max-width:none;max-height:none;width:100vw;height:100dvh;margin:auto;padding:0;font:14px/1.45 'Segoe UI',sans-serif;letter-spacing:0;color-scheme:dark}
+#ia-studio[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#ia-studio::backdrop,#ia-som::backdrop{background:#080a0ede}
+#ia-studio header,#ia-som header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line)}
+#ia-studio header strong,#ia-som strong{font-size:19px;letter-spacing:-.5px}
+#ia-studio header span{font-size:12px;color:var(--muted)}
+#ia-studio header button,#ia-som header button{margin-left:auto}
+#ia-studio button,#ia-som button,#ia-grade a{font:600 13px/1.35 'Segoe UI',sans-serif;background:#21252e;border:1px solid #353b48;border-radius:8px;color:#f4f7fc;padding:9px 13px;cursor:pointer;text-decoration:none}
+#ia-studio button:hover,#ia-grade a:hover,#ia-som button:hover{background:#343b47}
+#ia-studio button:disabled{opacity:.48;cursor:default}
+#ia-studio .ia-layout{display:grid;grid-template-columns:clamp(348px,32vw,440px) minmax(0,1fr);min-height:0}
+#ia-studio aside,#ia-studio main{overflow:auto;min-width:0;scrollbar-color:#454b58 transparent}
+#ia-studio aside{background:#191c23;border-right:1px solid var(--line)}
+#ia-studio nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:18px 20px 0}
+#ia-studio nav button{padding:9px 3px;font-size:13px}
+#ia-studio button[aria-pressed=true],#ia-studio #cena-orcar,#ia-studio #cena-gerar,#ia-studio #ia-juntar:enabled,#ia-som #ia-usar-voz{background:var(--lime);color:#121609;border-color:transparent}
+#ia-studio #cena-panel{padding:12px 20px;font:14px/1.45 'Segoe UI',sans-serif;color:#f5f6fa;display:flex;flex-direction:column}
+#ia-studio #cena-panel .cena-nota{font-size:13px;color:var(--muted)}
+#ia-studio #cena-panel :is(input:not([type=checkbox]),select,textarea){background:#101217;color:#f7f9ff;border-radius:8px;border:1px solid #383f4d;padding:10px;font-size:14px}
+#ia-studio #cena-panel textarea{min-height:94px}
+#ia-studio #cena-panel :is(.cena-chave,fieldset,details){border-color:var(--line);border-radius:10px;background:#15181e}
+#ia-studio #cena-panel :is(a,code,.cena-link){color:var(--lime)}
+#ia-studio #cena-panel .cena-chave{order:1}
+#ia-studio #cena-panel #cena-status{order:2;position:sticky;bottom:0;background:#191c23;color:#e3f2ff;margin:0}
+#ia-studio #cena-status:not(:empty){padding:12px 0}
+#ia-studio :is(#cena-lista,#cena-lista-tit),#ia-som #som-na-por,#ia-som [data-som]{display:none!important}
+#cena-panel input[type=file],#cena-panel #ia-ouvir audio{width:100%;display:block;margin:6px 0;box-sizing:border-box}
+#cena-panel #ia-preview img{max-width:100%;max-height:160px;display:block;margin:10px auto;border-radius:8px}
+#ia-studio #cena-panel .cena-fotos img{aspect-ratio:4/5}
+#ia-studio #cena-panel input[type=checkbox]{accent-color:var(--lime);flex:none}
+#ia-studio main{display:flex;flex-direction:column;padding:0 26px 20px}
+#ia-studio main header{padding:18px 0;border:none;flex-wrap:wrap}
+#ia-studio main h2{font-size:18px;margin:0}
+#ia-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(275px,100%),1fr));gap:16px;flex:1;align-content:start}
+#ia-grade:has(.ia-empty){align-content:center}
+#ia-grade article{min-width:0;overflow:hidden;padding:12px;background:#1a1d24;border:1px solid var(--line);border-radius:14px}
+#ia-grade article:has([aria-pressed=true]){border-color:var(--lime)}
+#ia-grade .ia-card{display:grid;place-items:center;background:#08090b;border-radius:8px;overflow:hidden;height:clamp(210px,36vh,450px);margin-bottom:10px}
+#ia-grade .ia-card video{width:100%;height:100%;max-height:clamp(210px,36vh,450px);object-fit:contain}
+#ia-grade progress{display:block;accent-color:var(--lime);margin-top:8px}
+#ia-grade article p{margin:8px 0;overflow-wrap:anywhere;max-height:80px;overflow:auto}
+#ia-grade article footer{display:flex;gap:5px;flex-wrap:wrap}
+#ia-grade article :is(button,a){padding:7px;font-size:12px}
+#ia-grade small{color:var(--muted)}
+#ia-grade .ia-empty{grid-column:1/-1;max-width:370px;text-align:center;justify-self:center;margin:20px}
+#ia-grade .ia-empty h3{font-size:25px;letter-spacing:-.7px;margin:22px auto 6px}
+#ia-grade .ia-empty p{color:var(--muted);font-size:15px;margin:0 auto 20px}
+#ia-grade .ia-empty div{display:flex;justify-content:center}
+#ia-grade .ia-empty i{display:grid;place-items:center;background:linear-gradient(150deg,#2f3542,#171b22);border:1px solid #414956;width:72px;height:100px;border-radius:12px;transform:rotate(-15deg) translate(12px,6px)}
+#ia-grade .ia-empty i+i{transform:translateY(-7px);z-index:1;font:36px system-ui;color:var(--lime);border-color:#829c56;background:linear-gradient(145deg,#303e24,#191f16)}
+#ia-grade .ia-empty i:last-child{transform:rotate(15deg) translate(-12px,6px);z-index:0;background:linear-gradient(145deg,#354059,#1e2430);border-color:#414956}
+#ia-som{width:min(94vw,500px);height:auto;max-height:90dvh;border:1px solid var(--line);border-radius:16px;padding:16px}
+#ia-som header{padding:6px 0 14px}
+@media(max-width:750px){#ia-studio .ia-layout{display:block;overflow:auto}#ia-studio aside,#ia-studio main{overflow:visible}#ia-studio header{padding:10px 14px}#ia-studio header span{display:none}#ia-studio main{padding:0 14px 24px}#ia-studio #cena-panel{padding:12px 15px}#ia-studio main h2{font-size:16px}#ia-studio main header{gap:6px}}
+
