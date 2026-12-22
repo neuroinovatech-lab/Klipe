@@ -80,7 +80,15 @@ def main():
     parser.add_argument('--project', default='')
     parser.add_argument('--smoke-test', metavar='REPORT_JSON')
     parser.add_argument('--smoke-close-test', action='store_true')
+    parser.add_argument('--smoke-show', action='store_true', help='Testar a janela normal na sessão gráfica do laboratório')
     args = parser.parse_args()
+    def progress(stage):
+        if args.smoke_test:
+            path = Path(args.smoke_test).with_suffix('.log')
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open('a', encoding='utf-8') as log:
+                print(time.strftime('%H:%M:%S'), stage, file=log)
+    progress('Iniciando Desktop')
     if args.project and not re.fullmatch(r'[a-zA-Z0-9_-]+', args.project):
         raise RuntimeError('Identificador de projeto invalido.')
     root = root_path(args.root)
@@ -91,17 +99,19 @@ def main():
     server = DesktopServer(root, BASE / 'logs')
     try:
         url = server.start()
+        progress('Servidor pronto')
         import webview
         webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
         webview.settings['ALLOW_DOWNLOADS'] = True
         window = webview.create_window('Klipe Desktop', url + ('/p/' + args.project if args.project else '/'),
                                        width=1440, height=900, min_size=(960, 640),
                                        background_color='#111318', text_select=True,
-                                       hidden=bool(args.smoke_test and not args.project))
+                                       hidden=bool(args.smoke_test and not args.project and not args.smoke_show))
         testing = threading.Event()
         report = {}
 
         def confirm_close():
+            progress('Conferindo alterações pendentes')
             try:
                 state = evaluate(window, """(() => {
                   if (typeof NLE === 'undefined' || !NLE.sm || !NLE.liveSync) return {};
@@ -113,7 +123,10 @@ def main():
                     return False
                 reasons = close_reasons(state, server.render_running())
             except Exception:
+                progress(traceback.format_exc())
                 reasons = ['Nao foi possivel conferir se existem alteracoes nao salvas.']
+            if args.smoke_test and reasons:
+                progress('Fechamento bloqueado: ' + str(reasons))
             return not reasons or window.create_confirmation_dialog('Fechar Klipe?', '\n\n'.join(reasons) + '\n\nFechar mesmo assim?')
 
         close_guard = AsyncCloseGuard(confirm_close, window.destroy)
@@ -123,8 +136,15 @@ def main():
             if not args.smoke_test:
                 return
             try:
+                progress('Aguardando janela')
                 if not window.events.shown.wait(30):
                     raise RuntimeError('A janela nao abriu em 30 segundos.')
+                progress('Janela aberta')
+                # Avoid calling ExecuteScriptAsync before WebView2 is ready.
+                # A project can keep NavigationCompleted pending during streaming.
+                if not args.project and not window.events.loaded.wait(35):
+                    raise RuntimeError('WebView2 não concluiu a navegação inicial.')
+                progress('Verificando editor')
                 prepared = False
                 for _ in range(300):
                     time.sleep(.2)
@@ -134,7 +154,7 @@ def main():
                       player:typeof NLE !== 'undefined' && !!NLE.preview?.p,
                       width:innerWidth, height:innerHeight})""") or {})
                     if report.get('ready') in ('interactive', 'complete') and report.get('body', 0) > 30:
-                        if not args.project:
+                        if not args.project and 'Klipe' in report.get('title','') and report.get('url','').startswith(url + '/'):
                             report['ok'] = True
                             break
                         if report.get('editor'):
@@ -169,14 +189,17 @@ def main():
             except Exception as exc:
                 report.update(ok=False, error=str(exc))
             finally:
-                if not args.smoke_close_test:
+                progress('Fechando janela: ' + str(report.get('error',report.get('ok'))))
+                if not args.smoke_close_test or not report.get('ok'):
                     testing.set()
                 window.destroy()
 
+        progress('Iniciando WebView')
         webview.start(smoke, gui='edgechromium' if os.name == 'nt' else None,
                       icon=str(Path(__file__).resolve().parent / 'klipe.ico'),
                       private_mode=False, storage_path=str(BASE / 'webview-desktop'))
         if args.smoke_test:
+            progress('Encerrando servidor')
             server.stop()
             report['serverStopped'] = server.proc.poll() is not None
             report['guardedClose'] = close_guard.allowed

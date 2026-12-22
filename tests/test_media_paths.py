@@ -37,3 +37,18 @@ class MediaPaths(unittest.TestCase):
             self.assertEqual(codecs.h264(exe='ffmpeg',cpu=True)[1],'libx264')
             probe.return_value=False
             self.assertEqual(codecs.h264(26,exe='ffmpeg')[1],'libx264')
+
+    def test_mac_bitrate_and_real_probe(self):
+        name='h264_videotoolbox'
+        codecs.probe_encoder.cache_clear()
+        self.addCleanup(codecs.probe_encoder.cache_clear)
+        with patch.object(codecs.subprocess,'run') as run:
+            run.return_value.returncode=0
+            for w,h,preview,rate in [(1920,540,True,'4M'),(1920,1080,False,'17M'),
+                                     (3840,1080,True,'17M'),(3840,2160,False,'66M')]:
+                self.assertTrue(codecs.probe_encoder('ffmpeg',name,w,h,preview))
+                flags=codecs.apple_flags(name,w,h,preview)
+                self.assertEqual(flags[flags.index('-b:v')+1],rate)
+                cmd=run.call_args.args[0]
+                self.assertEqual(cmd[cmd.index('-c:v'):-3],flags)
+            self.assertIn('46M', codecs.apple_flags('hevc_videotoolbox',3840,2160))

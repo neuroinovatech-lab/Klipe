@@ -71,20 +71,32 @@ jobs:
           .venv/Scripts/python.exe tools/lab_windows.py $gl.FullName
       - name: Conferir edição, recorte e render em modo automático
         run: .venv/Scripts/python.exe tools/conferir_instalacao.py
-      - name: Verificar executavel Desktop
-        shell: powershell
-        run: |
-          $app = Start-Process -FilePath app/dist/Klipe.exe -ArgumentList '--smoke-test logs/desktop-ci.json --smoke-close-test' -WindowStyle Hidden -PassThru
-          if (-not $app.WaitForExit(90000)) { Stop-Process -Id $app.Id; throw 'Desktop excedeu o tempo de teste' }
-          if ($app.ExitCode -ne 0) { throw 'Desktop falhou' }
-          $result = Get-Content logs/desktop-ci.json -Raw | ConvertFrom-Json
-          if (-not $result.ok -or -not $result.serverStopped -or -not $result.guardedClose) { throw 'Janela, fechamento ou servidor nao passou na verificacao' }
       - name: Iniciar e verificar servidor
         shell: powershell
         run: ./tools/start-windows.ps1 -SmokeTest
+      - name: Verificar executavel Desktop
+        shell: powershell
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --disable-gpu
+        run: |
+          $app = Start-Process -FilePath app/dist/Klipe.exe -ArgumentList '--smoke-test logs/desktop-ci.json --smoke-close-test --smoke-show' -WindowStyle Hidden -PassThru -WorkingDirectory $PWD.Path
+          $done = $app.WaitForExit(120000)
+          Get-Content logs/desktop-ci.log,logs/desktop-ci.json -ErrorAction SilentlyContinue
+          if (-not $done) {
+            Get-Process Klipe,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object ProcessName,Id,MainWindowTitle | Format-Table
+            taskkill.exe /PID $app.Id /T /F
+            throw 'Desktop excedeu o tempo de teste'
+          }
+          if ($app.ExitCode -ne 0) { throw 'Desktop falhou' }
+          $result = Get-Content logs/desktop-ci.json -Raw | ConvertFrom-Json
+          if (-not $result.ok -or -not $result.serverStopped -or -not $result.guardedClose) { throw 'Janela, fechamento ou servidor nao passou na verificacao' }
       - name: Guardar logs em caso de falha
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: instalacao-windows-logs
-          path: logs/
+          path: |
+            logs/
+            ~/AppData/Roaming/Klipe/app.log
+            ~/AppData/Roaming/Klipe/logs/desktop-server-*.log
+          retention-days: 7
