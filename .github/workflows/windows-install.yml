@@ -1,35 +1,7 @@
 name: Instalacao Windows
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'tools/*windows*.ps1'
-      - 'tools/ffmpeg-release.json'
-      - 'tools/install-desktop.ps1'
-      - 'app/**'
-      - '*Klipe.bat'
-      - 'requirements*.txt'
-      - 'package*.json'
-      - 'tests/windows-installer.test.ps1'
-      - 'tests/update-api.test.cjs'
-      - 'update-api.js'
-      - 'public/klipe-updates.js'
-      - '.github/workflows/windows-install.yml'
-  pull_request:
-    paths:
-      - 'tools/*windows*.ps1'
-      - 'tools/ffmpeg-release.json'
-      - 'tools/install-desktop.ps1'
-      - 'app/**'
-      - '*Klipe.bat'
-      - 'requirements*.txt'
-      - 'package*.json'
-      - 'tests/windows-installer.test.ps1'
-      - 'tests/update-api.test.cjs'
-      - 'update-api.js'
-      - 'public/klipe-updates.js'
-      - '.github/workflows/windows-install.yml'
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -38,6 +10,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -50,15 +24,31 @@ jobs:
       - name: Instalar dependencias e recorte local
         shell: powershell
         run: ./tools/install-windows.ps1 -Yes
+      - name: Validar FFmpeg com caminhos de outra máquina
+        env:
+          KLIPE_FFMPEG: /opt/homebrew/bin/ffmpeg
+          KLIPE_FFPROBE: /opt/homebrew/bin/ffprobe
+        run: .venv/Scripts/python.exe tools/verificar_ffmpeg.py
+      - name: Exportar e conferir Full HD e UHD
+        run: .venv/Scripts/python.exe tools/laboratorio.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-windows
+          path: output/lab.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Testar editor
-        run: node --test tests/*.test.cjs
+        run: |
+          $env:PYTHON="$PWD/.venv/Scripts/python.exe"
+          node --test tests/*.test.cjs *.test.js
       - name: Testar render e ciclo de vida Desktop
         shell: powershell
         run: |
           $runtime = Get-Content .klipe-runtime.json -Raw | ConvertFrom-Json
-          $env:KLIPE_FFMPEG = $runtime.ffmpeg
-          $env:KLIPE_FFPROBE = $runtime.ffprobe
+          $env:Path = (Split-Path $runtime.ffmpeg) + ";" + $env:Path
           .venv/Scripts/python.exe -m unittest discover -s tests -p 'test_*.py'
+      - name: Conferir edição, recorte e render em modo automático
+        run: .venv/Scripts/python.exe tools/conferir_instalacao.py
       - name: Verificar executavel Desktop
         shell: powershell
         run: |

@@ -24,12 +24,23 @@ function fixture(t) {
   return {dir, source, local, git, write, commit, updater};
 }
 
+test('Git pode devolver outro nome para a mesma pasta, mas nunca outra raiz', async t => {
+  const f=fixture(t);
+  const alias=path.join(f.dir,'alias');
+  fs.symlinkSync(f.local,alias,process.platform==='win32'?'junction':'dir');
+  const linked=new Updater(alias,{remote:f.source});
+  assert.equal(await linked.local(),f.git(f.local,'rev-parse','HEAD'));
+  const git=linked.git.bind(linked);
+  linked.git=args=>args.includes('--show-toplevel') ? f.source : git(args);
+  await assert.rejects(linked.local(),/raiz do repositorio/);
+});
+
 test('fast-forward preserves ignored projects and records previous commit', async t => {
   const f = fixture(t);
   f.write(f.local, 'public/projects/client/edit_config.json', '{"keep":true}');
   f.write(f.source, 'editor.js', 'new'); f.commit();
   const plan = await f.updater.run('check');
-  assert.equal(plan.phase, 'available');
+  assert.equal(plan.phase, 'available',plan.message);
   const result = await f.updater.run('apply', plan.latest);
   assert.equal(result.phase, 'updated');
   assert.equal(fs.readFileSync(path.join(f.local, 'editor.js'), 'utf8'), 'new');

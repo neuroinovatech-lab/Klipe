@@ -71,8 +71,7 @@ def _saida_codec(codec: str, width: int, height: int, ffmpeg=FFMPEG) -> list[str
     forcado no filtro. Ele decodifica alpha em WebM, mas nao codifica.
     """
     if codec == "qtrle":
-        return ["-vf", "unpremultiply=inplace=1",
-                "-c:v", "qtrle", "-pix_fmt", "argb"]
+        return ["-c:v", "qtrle", "-pix_fmt", "argb"]
     if codec in ("preview", "preview-direto"):
         # metade da resolucao: o layout ja esta assado no arquivo, entao
         # encolher AQUI nao mente sobre quebra de linha (encolher antes de
@@ -91,7 +90,7 @@ def _saida_codec(codec: str, width: int, height: int, ffmpeg=FFMPEG) -> list[str
         w = max(2, (width // div) // 2 * 2)
         h = max(2, (height // div) // 2 * 2)
         return ["-filter_complex",
-                f"unpremultiply=inplace=1,scale={w}:{h},format=rgba,split=2[c][a];"
+                f"scale={w}:{h},format=rgba,split=2[c][a];"
                 f"[c]format=yuv420p[cc];"
                 # alphaextract exige entrada COM alpha declarado; sem o
                 # `format=rgba` acima ele falha com "Requested planes not available"
@@ -134,10 +133,6 @@ def render_title_mov(title: dict, out_path: str | Path, width: int, height: int,
          "-f", "rawvideo", "-pixel_format", "rgba",
          "-video_size", f"{width}x{height}", "-framerate", str(fps),
          "-i", "-",
-         # O Skia desenha com alpha pre-multiplicado e os dois formatos de
-         # saida esperam alpha reto, entao `unpremultiply` abre as duas
-         # correntes em _saida_codec. Converter na leitura custava 40 ms/frame
-         # (pixel a pixel em Python); no ffmpeg e SIMD e some no ruido.
          "-an", *_saida_codec(codec, width, height, ffmpeg), str(out_path)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
@@ -146,9 +141,10 @@ def render_title_mov(title: dict, out_path: str | Path, width: int, height: int,
     canvas.scale(width/logical_w,height/logical_h)
     # buffer reusado: sem isso cada frame aloca 8 MB e o GC vira o gargalo
     buf = np.empty((height, width, 4), dtype=np.uint8)
-    # kPremul e o formato nativo da surface: a leitura vira memcpy (0,9 ms)
+    # A conversão para alpha reto ocorre uma única vez na leitura nativa.
+    # Alguns builds de FFmpeg mantêm o RGB pré-multiplicado em RGBA packed.
     info = skia.ImageInfo.Make(width, height, skia.kRGBA_8888_ColorType,
-                               skia.kPremul_AlphaType)
+                               skia.kUnpremul_AlphaType)
     transparente = skia.Color4f(0, 0, 0, 0)
 
     try:

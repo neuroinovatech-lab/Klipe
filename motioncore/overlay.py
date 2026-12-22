@@ -166,10 +166,9 @@ def _filtro_recompoe(tiras, width: int, height: int) -> str:
     n = len(tiras)
     if n == 1:
         t = tiras[0]
-        return (f"[0:v]unpremultiply=inplace=1,"
-                f"pad={width}:{height}:0:{t.y0}:color=black@0[v]")
+        return f"[0:v]pad={width}:{height}:0:{t.y0}:color=black@0[v]"
 
-    partes.append(f"[0:v]unpremultiply=inplace=1,split={n}"
+    partes.append(f"[0:v]split={n}"
                   + "".join(f"[s{i}]" for i in range(n)) + ";")
     off = 0
     for i, t in enumerate(tiras):
@@ -260,7 +259,7 @@ def render_overlay_mov(cfg: dict, out_path: str | Path, ffmpeg: str = FFMPEG,
     canvas = surface.getCanvas()
     buf = np.empty((altura_cano, width, 4), dtype=np.uint8)
     info = skia.ImageInfo.Make(width, altura_cano, skia.kRGBA_8888_ColorType,
-                               skia.kPremul_AlphaType)
+                               skia.kUnpremul_AlphaType)
     transparente = skia.Color4f(0, 0, 0, 0)
 
     # offset de cada tira dentro do canvas do cano

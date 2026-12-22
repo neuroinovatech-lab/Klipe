@@ -113,7 +113,7 @@ def _hash_render(spec: dict, w: int, h: int, fps: float) -> str:
     import hashlib as _h
     t = {k: v for k, v in spec.items() if k not in ("startSec", "endSec", "id")}
     t["_dur"] = round(float(spec["endSec"]) - float(spec["startSec"]), 2)
-    payload = {"t": t, "w": w, "h": h, "fps": fps}
+    payload = {"t": t, "w": w, "h": h, "fps": fps, "alpha": "straight-v2"}
     return _h.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:12]
 
 
@@ -159,7 +159,7 @@ def assar(corpo: dict) -> dict:
     spec["startSec"], spec["endSec"] = 0.0, max(dur, 1.0 / fps)
 
     chave = hashlib.sha1(
-        json.dumps([spec, w, h, fps]+(['motion30'] if spec.get('fusion') else []), sort_keys=True, ensure_ascii=False).encode()
+        json.dumps([spec, w, h, fps, "straight-v2"], sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()[:16]
     destino = CACHE / f"{chave}.mp4"
     rel = f".preview_cache/{chave}.mp4"
@@ -394,7 +394,7 @@ def legenda(corpo: dict) -> dict:
         cfg.get("captions"), cfg.get("showCaptions"),
         {k: v for k, v in cfg.items() if k.startswith("caption") and k != "captions"},
         cfg.get("showProgressBar"), cfg.get("barColor"), cfg.get("barHeight"),
-        cfg.get("width"), cfg.get("height"), fps, idx, cfg.get("videoDuration"),
+        cfg.get("width"), cfg.get("height"), fps, idx, cfg.get("videoDuration"), "straight-v2",
     ], sort_keys=True, ensure_ascii=False)
     chave = hashlib.sha1(marca.encode()).hexdigest()[:16]
     destino = CACHE / f"l_{chave}.mp4"

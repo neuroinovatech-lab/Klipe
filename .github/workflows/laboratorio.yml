@@ -1,0 +1,33 @@
+name: Laboratório Klipe
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows-install.yml
+  intel:
+    uses: ./.github/workflows/mac.yml
+    with:
+      machine: macos-15-intel
+  apple:
+    uses: ./.github/workflows/mac.yml
+    with:
+      machine: macos-26
+  comparar-intel:
+    if: ${{ !cancelled() }}
+    needs: [windows, intel]
+    uses: ./.github/workflows/comparar.yml
+    with:
+      machine: macos-15-intel
+  comparar-apple:
+    if: ${{ !cancelled() }}
+    needs: [windows, apple]
+    uses: ./.github/workflows/comparar.yml
+    with:
+      machine: macos-26

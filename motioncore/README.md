@@ -174,8 +174,8 @@ na 12ª casa — dedup nenhum seria seguro.
   `stackedReveal` pede 900 e o Montserrat só tem até 800.
 - **Medir com `Font.measureText` ignora kerning** — dá 4 px a mais em
   "SEM PARAR". O shaping do skparagraph resolve.
-- **O Skia desenha com alpha pré-multiplicado.** Converter na leitura custa
-  40 ms/frame em Python; no ffmpeg (`unpremultiply=inplace=1`) some no ruído.
+- **O Skia desenha com alpha pré-multiplicado.** A leitura nativa usa
+  `kUnpremul_AlphaType` para entregar RGBA com alpha reto ao FFmpeg.
 - **`gap: 16` no CSS vale pros dois eixos** — entre palavras E entre linhas.
   Aplicar só entre palavras deixou o `kinetic` com as linhas 16 px coladas.
 - **`text-align` padrão é `left`, não centro.** `quote`, `lower3rd` e `panel`

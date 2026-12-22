@@ -40,13 +40,21 @@ class Updater {
       throw new Error('Esta copia veio de ZIP. O botao requer uma instalacao feita com git clone; consulte docs/ATUALIZACOES.md. Seus projetos nao foram alterados.');
     }
     const top = (await this.git(['rev-parse', '--show-toplevel'])).trim();
-    if (fs.realpathSync(top).toLowerCase() !== fs.realpathSync(this.root).toLowerCase()) {
+    // Git can expand a Windows 8.3 TEMP name. Compare the actual directories
+    // (also handles /var vs /private/var on macOS) without folding case on Unix.
+    const sameDirectory = (a,b) => {
+      const x=fs.statSync(a,{bigint:true}), y=fs.statSync(b,{bigint:true});
+      if(x.ino && y.ino) return x.dev===y.dev && x.ino===y.ino;
+      return fs.realpathSync.native(a)===fs.realpathSync.native(b);
+    };
+    if (!sameDirectory(top,this.root)) {
       throw new Error('O Klipe precisa ser a raiz do repositorio Git.');
     }
     const branch = (await this.git(['symbolic-ref', '--short', 'HEAD'])).trim();
     if (branch !== 'main') throw new Error('Atualizacao automatica disponivel somente na branch main.');
     const origin = (await this.git(['remote', 'get-url', 'origin'])).trim();
-    if (origin !== this.remote) throw new Error('O repositorio nao usa a origem oficial do Klipe. Nenhum arquivo foi alterado.');
+    if (origin !== this.remote && !(path.isAbsolute(this.remote) && path.isAbsolute(origin)
+        && sameDirectory(origin,this.remote))) throw new Error('O repositorio nao usa a origem oficial do Klipe. Nenhum arquivo foi alterado.');
     if ((await this.git(['status', '--porcelain', '--untracked-files=normal', '--', '.', ':(exclude).klipe-update.lock'])).trim()) {
       throw new Error('Existem alteracoes locais no codigo. Salve-as com ajuda do seu agente antes de atualizar. Nada sera descartado.');
     }

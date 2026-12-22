@@ -62,6 +62,7 @@ def cfg_hash(cfg, force_no_captions=False):
     props = build_overlay_props(cfg, force_no_captions=force_no_captions)
     payload = {
         "props": props,
+        "alpha": "straight-v2",
         "videoDuration": cfg.get("videoDuration"),
         "fps": cfg.get("fps"),
     }
@@ -398,7 +399,7 @@ def title_hash(title, w, h, fps, video_dur=None):
     """
     t_norm = {k: v for k, v in title.items() if k not in ("startSec", "endSec", "id")}
     t_norm["_dur"] = round(float(title["endSec"]) - float(title["startSec"]), 2)
-    payload = {"t": t_norm, "w": w, "h": h, "fps": fps}
+    payload = {"t": t_norm, "w": w, "h": h, "fps": fps, "alpha": "straight-v2"}
     return hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:12]
 
 

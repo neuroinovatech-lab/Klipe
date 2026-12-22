@@ -128,6 +128,13 @@ class FontRegistry:
 
         candidatas = ([(f, w, i, self.dir / n) for f, w, i, n in FACES]
                       + [(f, w, i, Path(p)) for f, w, i, p in SYSTEM_FACES])
+        # Apple stores the Microsoft-compatible faces under their full names.
+        supplemental = Path('/System/Library/Fonts/Supplemental')
+        if supplemental.is_dir():
+            for family, weight, italic, _ in SYSTEM_FACES:
+                variant = (' Bold' if weight >= 700 else '') + (' Italic' if italic else '')
+                mac_family = {'Segoe UI':'Arial','Consolas':'Courier New'}.get(family,family)
+                candidatas.append((family,weight,italic,supplemental / (mac_family+variant+'.ttf')))
         for family, weight, italic, path in candidatas:
             if not path.exists():
                 continue

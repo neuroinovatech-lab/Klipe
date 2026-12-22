@@ -1,0 +1,29 @@
+name: Comparar exportações
+on:
+  workflow_call:
+    inputs:
+      machine:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-windows
+          path: report/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-${{ inputs.machine }}
+          path: report/mac
+      - name: Conferir revisão, quadros, cor, máscara e áudio
+        shell: bash
+        run: |
+          python3 tools/laboratorio.py --compare report/windows/lab.json report/mac/lab.json | tee -a "$GITHUB_STEP_SUMMARY"
