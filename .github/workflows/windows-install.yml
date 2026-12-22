@@ -41,12 +41,34 @@ jobs:
         run: |
           $env:PYTHON="$PWD/.venv/Scripts/python.exe"
           node --test tests/*.test.cjs *.test.js
-      - name: Testar render e ciclo de vida Desktop
+      - name: Reinstalar e preservar o projeto de teste
         shell: powershell
+        run: |
+          $project = New-Item -ItemType Directory -Path public/projects/lab-reinstalacao -Force
+          $config = Join-Path $project.FullName 'edit_config.json'
+          '{"marca": 1}' | Set-Content -LiteralPath $config
+          $before = (Get-FileHash -LiteralPath $config).Hash
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./tools/install-windows.ps1 -Yes -SkipDesktop -SkipVision -NoShortcut
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao reinstalar o editor' }
+          if ((Get-FileHash -LiteralPath $config).Hash -ne $before) { throw 'O projeto mudou' }
+          .venv/Scripts/python.exe tools/verificar_ffmpeg.py
+      - name: Testar render, OpenGL por software e ciclo de vida Desktop
+        shell: pwsh
         run: |
           $runtime = Get-Content .klipe-runtime.json -Raw | ConvertFrom-Json
           $env:Path = (Split-Path $runtime.ffmpeg) + ";" + $env:Path
-          .venv/Scripts/python.exe -m unittest discover -s tests -p 'test_*.py'
+          $ErrorActionPreference='Stop'
+          $mesa=Join-Path $env:RUNNER_TEMP 'klipe-mesa'
+          $archive="$mesa.7z"
+          Invoke-WebRequest -Uri 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/mesa3d-26.3.2-release-msvc.7z' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08') { throw 'Mesa SHA256' }
+          New-Item -ItemType Directory -Force -Path $mesa | Out-Null
+          tar -xf $archive -C $mesa
+          if ($LASTEXITCODE) { throw 'Falha ao extrair Mesa' }
+          $gl=Get-ChildItem -Path $mesa -Recurse -Filter opengl32.dll | Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -First 1
+          if (-not $gl) { throw 'Mesa x64 ausente' }
+          $env:GALLIUM_DRIVER='llvmpipe'
+          .venv/Scripts/python.exe tools/lab_windows.py $gl.FullName
       - name: Conferir edição, recorte e render em modo automático
         run: .venv/Scripts/python.exe tools/conferir_instalacao.py
       - name: Verificar executavel Desktop

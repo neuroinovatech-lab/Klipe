@@ -20,6 +20,10 @@ jobs:
     name: Instalar e exportar em ${{ inputs.machine }}
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 75
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
@@ -30,7 +34,7 @@ jobs:
       - name: Branch local para o instalador clonar
         run: git checkout -B instalador-ci
 
-      - name: Instalar como o Claude instala (sem perguntas)
+      - name: Instalar o editor sem interação
         env:
           KLIPE_SEM_PERGUNTAS: "1"
           KLIPE_REPO: ${{ github.workspace }}
@@ -96,6 +100,9 @@ jobs:
         with:
           name: logs-${{ inputs.machine }}
           path: |
-            ~/Library/Logs/Klipe/
-            ${{ runner.temp }}/*.log
+            ~/Library/Logs/Klipe/instalar-*.log
+            ${{ runner.temp }}/instalar.log
+            ${{ runner.temp }}/reinstalar.log
+            ${{ runner.temp }}/conferir.log
+          retention-days: 7
           if-no-files-found: ignore

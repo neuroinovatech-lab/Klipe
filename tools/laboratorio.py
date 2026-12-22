@@ -72,6 +72,7 @@ def measure(folder, height):
     import numpy as np
     from motioncore.ffbin import ffmpeg, ffprobe
     from motioncore.scene import Title, TitleRenderer
+    from motioncore.render import render_title_mov
     conf,cfg = timeline(folder,height)
     file = folder/'exportação final.mp4'
     start = time.monotonic()
@@ -90,11 +91,17 @@ def measure(folder, height):
     check(np.max(abs(rgb-[116,72,40]))<14,f'LUT ausente ou incorreta: {rgb[0]}')
     # Compara a transparência no compositor de prévia com os pontos visíveis no MP4.
     renderer = TitleRenderer(Title.from_dict(cfg['titles'][0]),cfg['width'],height,FPS)
+    # O player reconstrói a cor e a transparência a partir de duas metades do H.264.
+    preview = folder/'preview.mp4'
+    render_title_mov(cfg['titles'][0],preview,cfg['width'],height,FPS,codec='preview')
+    packed = np.frombuffer(run(ffmpeg(),'-v','error','-i',preview,'-vf','scale=320:90:flags=area',
+                               '-pix_fmt','rgb24','-f','rawvideo','-'),np.uint8).reshape(-1,90,320,3)
+    check(len(packed)==FRAMES,'Prévia incompleta')
     samples = []
     for i in (3,6,12,18,21):
         pixels = frames[i].astype(float)
         visible = pixels[:,:,1] > 140
-        ys,xs = np.where(visible)
+        _,xs = np.where(visible)
         check(len(xs)>50,f'Partículas ausentes no quadro {i}')
         center = max(25,min(75,25+(i-6)*50/12))*1.6
         check(abs(xs.mean()-center)<10 and max(abs(xs-center))<=34,f'Máscara incorreta em {i}')
@@ -102,7 +109,13 @@ def measure(folder, height):
         proxy = alpha.reshape(90,height//90,160,height//90).mean(axis=(1,3))>95
         overlap = (visible & proxy).sum() / (visible | proxy).sum()
         check(overlap>.78,f'Prévia e exportação divergiram no quadro {i}: {overlap:.3f}')
-        samples.append([int(i),round(float(xs.mean()),2),len(xs),round(float(overlap),3)])
+        matte = packed[i,:,160:,1]
+        color = packed[i,:,:160,1]
+        check((matte>160).any() and color[matte>160].mean()>220,'Partículas escuras na prévia')
+        player = matte > 95
+        video_overlap = (visible & player).sum() / (visible | player).sum()
+        check(video_overlap>.78,f'Prévia H.264 divergente no quadro {i}: {video_overlap:.3f}')
+        samples.append([i,round(float(xs.mean()),2),len(xs),round(float(overlap),3),round(float(video_overlap),3)])
     pcm = np.frombuffer(run(ffmpeg(),'-v','error','-i',file,'-ac','1','-ar','48000','-f','f32le','-'),'<f4')
     check(48000<=len(pcm)<=50176 and np.isfinite(pcm).all() and np.max(abs(pcm))<.99,'Duração ou pico de áudio')
     bins = abs(np.fft.rfft(pcm[:48000].reshape(20,2400),axis=1))/1200
@@ -126,7 +139,7 @@ def compare(first, second):
             check(delta<limit,f'{h}p {k} divergiu por {delta}')
         check(len(x['samples'])==len(y['samples'])==5,'Faltam amostras de composição')
         for p,q in zip(x['samples'],y['samples'],strict=True):
-            check(min(p[3],q[3])>.78,'A prévia diverge do vídeo')
+            check(min(p[3],q[3],p[4],q[4])>.78,'A prévia diverge do vídeo')
             check(p[0]==q[0] and abs(p[1]-q[1])<2 and abs(p[2]-q[2])<.1*p[2],f'Quadro divergente {h}p {p} {q}')
         print(h,'OK',first['platform'],x['seconds'],'s /',second['platform'],y['seconds'],'s')
 
@@ -146,5 +159,5 @@ if __name__=='__main__':
             with tempfile.TemporaryDirectory(dir=projects,prefix='klipe-lab-') as name:
                 report[str(h)]=measure(Path(name),h)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open('x',encoding='utf8') as f:
+        with args.output.open('w',encoding='utf8') as f:
             json.dump(report,f,indent=2)
