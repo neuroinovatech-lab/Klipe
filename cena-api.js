@@ -38,7 +38,7 @@ async function gerar(config,dados,ffbin){
   const tipo=dadosCena.tipo;
   const lib=tipo.startsWith('gs-')?'gsap-3.13.min.js':tipo.startsWith('lt-')?'lottie-light-5.13.min.js':
     tipo==='orbita'||/^(fx|3d)-/.test(tipo)?'three-160.min.js':null;
-  if(lib)hash.update(fs.readFileSync(path.join(__dirname,'public/vendor',lib)));
+  if(lib)hash.update(fs.readFileSync(require('./klipe-vendor.cjs').asset(lib)));
   for(const f of dadosCena.fontes||[]){
     if(!f.src.startsWith('projects/'+path.basename(pasta)+'/'))
       throw Error('O vídeo precisa estar dentro deste projeto.');

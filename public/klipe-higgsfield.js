@@ -54,7 +54,10 @@
       '<label>Modelo<select id="cena-modelo"></select></label>'+
       '<p class="cena-nota" id="cena-resumo"></p>'+
       '<label>Descrição da cena<textarea id="cena-prompt" rows="4" placeholder="slow dolly through an empty school hallway at night, neon light, cinematic"></textarea></label>'+
-      '<div id="ia-foto" hidden><label>Ou escolha uma foto do computador<input type="file" accept="image/jpeg,image/png,image/webp" id="ia-arquivo"></label>'+
+      '<label>Direção de fotografia<select id="cena-direcao-fotografia"></select></label>'+
+      '<button type="button" id="cena-fotografia">Inserir orientação de fotografia</button>'+
+      '<span class="cena-nota" role="status" id="cena-fotografia-nota"></span>'+
+    '<div id="ia-foto" hidden><label>Ou escolha uma foto do computador<input type="file" accept="image/jpeg,image/png,image/webp" id="ia-arquivo"></label>'+
         '<div id="ia-preview" hidden><img alt="Referência escolhida"><button type="button">Remover foto</button></div>'+
         '<label class="cena-check" hidden><input id="ia-direito" type="checkbox"> Tenho autorização para usar esta imagem.</label></div>'+
       '<label class="cena-check" id="cena-usar-box" hidden><input id="cena-usar" type="checkbox"> Usar o quadro do cursor como referência de estilo</label>'+
@@ -98,6 +101,52 @@
   const post=(url,body)=>json(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 
   // ── preço: qualquer mudança no formulário invalida ──
+  // Opção local. A descrição continua editável e só o fluxo normal envia o pedido.
+  const fotografia=$('cena-fotografia');
+  const direcao=$('cena-direcao-fotografia');
+  const estilos=[
+    ['Estúdio · cinema moderno + documentário natural','Combine o acabamento limpo do cinema moderno com a fidelidade documental. Contraste moderado, cores bem separadas e luz suave na pele. Preserve detalhes na testa e nas luminárias.'],
+    ['Cinema moderno','Luz direcional, profundidade clara e contraste definido. Separe as cores do sujeito e do fundo com saturação controlada.'],
+    ['Documentário natural','Preserve a luz do ambiente e a autenticidade do rosto. Use contraste suave, cores discretas e exposição coerente entre planos.'],
+    ['Impressão clássica','Inspire-se na cópia em película com pretos ricos e separação entre as cores quentes e frias presentes na cena. Preserve a roupa escura.'],
+    ['Vintage quente','Crie uma atmosfera nostálgica com médios acolhedores e contraste suave. Preserve brancos neutros e pele sem dominante amarela.'],
+    ['Dramático em pouca luz','Use luz seletiva e sombras profundas com detalhe. Preserve o contorno do rosto e a leitura do olhar.']
+  ];
+  const prefixo='Fotografia cinematográfica. ';
+  const final=' Gradue a passagem para as altas luzes. Mantenha profundidade, pele natural com textura e continuidade de luz, paleta e contraste. Sem grão ou difusão excessivos.';
+  const textos=estilos.map(([nome,frase],i)=>{
+    direcao.add(new Option(nome,String(i)));
+    return prefixo+frase+final;
+  });
+  const nota=$('cena-fotografia-nota');
+  direcao.onchange=()=>{nota.textContent='';};
+  fotografia.onclick=()=>{
+    const campo=$('cena-prompt');
+    const texto=textos[direcao.selectedIndex];
+    if(campo.value.includes(texto)){
+      nota.textContent='A orientação já está na descrição.';
+      campo.focus();
+      return;
+    }
+    // Substitui somente a orientação intacta. Preserva edições manuais.
+    const anterior=textos.find(t=>campo.value.includes(t));
+    if(!anterior && campo.value.includes(prefixo)){
+      nota.textContent='A descrição já tem uma orientação editada. Remova o trecho anterior se quiser trocá-lo.';
+      return;
+    }
+    const inicio=anterior?campo.value.indexOf(anterior):campo.value.length;
+    const fim=inicio+(anterior?.length || 0);
+    const extra=(!anterior && campo.value.trim()?'\n\n':'')+texto;
+    const excesso=campo.value.length+extra.length-(fim-inicio)-campo.maxLength;
+    if(campo.maxLength>=0 && excesso>0){
+      nota.textContent='Encurte a descrição em '+excesso+' caracteres para inserir a orientação.';
+      return;
+    }
+    campo.setRangeText(extra,inicio,fim,'end');
+    campo.dispatchEvent(new Event('input',{bubbles:true}));
+    campo.focus();
+  };
+  $('cena-prompt').addEventListener('input',()=>{$('cena-fotografia-nota').textContent='';});
   function semPreco(){orcamento=null;$('cena-preco').hidden=true;}
   $('cena-form').addEventListener('input',e=>{if(!e.target.closest('#cena-preco'))semPreco();});
   $('cena-form').addEventListener('change',e=>{if(!e.target.closest('#cena-preco'))semPreco();});

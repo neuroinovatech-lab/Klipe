@@ -41,7 +41,8 @@ EDIT_CONFIG = PUBLIC / "edit_config.json"
 # Resolvido em tempo de execucao (env > Configuracoes > C:/ffmpeg > PATH):
 # cravar o caminho aqui fazia o render morrer em qualquer maquina que nao
 # fosse a de quem escreveu. Ver motioncore/ffbin.py.
-from motioncore.ffbin import ffmpeg as _ffmpeg
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+from motioncore.media_codec import accelerator, probe_encoder, apple_flags
 from motioncore.video_transform import normalize as normalize_video_transform, project_point as project_video_point
 FFMPEG_EXTERNAL = _ffmpeg()
 CACHE_BASE = OUTPUT / ".forge_cache"
@@ -375,8 +376,7 @@ def _transform_de(t):
 
 def _fonte_tem_audio(caminho):
     """A fonte tem trilha de audio? ffprobe direto — extensao nao prova nada."""
-    _ff = Path(FFMPEG_EXTERNAL)
-    ffprobe = str(_ff.with_name(_ff.name.replace("ffmpeg", "ffprobe")))
+    ffprobe = _ffprobe()
     try:
         r = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a",
                             "-show_entries", "stream=codec_type", "-of", "csv=p=0",
@@ -478,8 +478,7 @@ def ensure_individual_titles(cfg, force=False, max_workers=4):
     # transformava C:\ffmpeg\bin\ffprobe.exe em C:\ffprobe\bin\ffprobe.exe, que
     # nao existe. Com isso _mov_ok() falhava sempre e o cache per-title NUNCA
     # dava hit: todo render refazia todos os titles do zero.
-    _ff = Path(FFMPEG_EXTERNAL)
-    ffprobe = str(_ff.with_name(_ff.name.replace("ffmpeg", "ffprobe")))
+    ffprobe = _ffprobe()
 
     def _mov_ok(p):
         """Valida integridade do MOV cacheado (render morto no meio da escrita
@@ -655,6 +654,27 @@ except ImportError:
 
 
 # ── Audio stems pre-mix (OPT) ─────────────────────────────────────────────────
+def sfx_level(clip):
+    # Keep the original volume ceiling, then trim each selected effect before A2.
+    gain = max(-60., min(12., float(clip.get('sfxGainDb') or 0)))
+    base = max(0., min(1., float(clip.get('volume', 1) or 0)))
+    return 0. if gain <= -60 else base * 10 ** (gain / 20)
+
+
+def audio_envelope(clip):
+    # Time is local to the trimmed source, before delay and mix.
+    points = sorted({max(0., float(p['t'])): max(-60., min(12., float(p['db'])))
+                     for p in clip.get('audioKeys') or []}.items())
+    if not points:
+        return ''
+    # Sum bounded ramps instead of nesting if() for every key.
+    parts = [str(points[0][1])]
+    for (t, v), (end, target) in zip(points, points[1:]):
+        parts.append(f"({target-v})*clip((t-{t})/{end-t},0,1)")
+    curve = '+'.join(parts)
+    return f"aeval=exprs='val(ch)*if(lte(st(0,{curve}),-59.99999),0,pow(10,ld(0)/20))':c=same"
+
+
 def stems_hash(cfg):
     """Hash baseado em SFX + music config. Cache invalida quando muda."""
     payload = {
@@ -773,8 +793,19 @@ def ensure_audio_stems(cfg, project_dir):
         cmd_voice += ["-af", ",".join(af)]
         log(f"    voice: {len(regioes)} regiao(oes) de correcao aplicada(s)")
     cmd_voice += ["-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(voice)]
+    if not _fonte_tem_audio(video_src):
+        cmd_voice = [FFMPEG_EXTERNAL, "-y", "-v", "error", "-f", "lavfi",
+                     "-i", "anullsrc=r=48000:cl=stereo", "-t", str(total_dur),
+                     "-c:a", "pcm_s16le", str(voice)]
     subprocess.run(cmd_voice, check=True)
 
+    return _audio_layers(cfg, project_dir, voice, cur_hash, t0)
+
+
+def _audio_layers(cfg, project_dir, voice, cur_hash, t0):
+    SR, total_dur = 48000, cfg['videoDuration']
+    sfx_out, music_out = project_dir / 'audio_sfx.wav', project_dir / 'audio_music.wav'
+    hash_marker = project_dir / 'audio_stems.hash'
     # SFX mix
     sfx_list = cfg.get("sfx", [])
     log(f"    sfx: mixing {len(sfx_list)} entries...")
@@ -795,7 +826,7 @@ def ensure_audio_stems(cfg, project_dir):
             # permitia +6 dB e o caminho individual nao tinha teto nenhum.
             # 1.0 e o unico valor que os tres conseguem honrar — quem precisa
             # de mais normaliza o arquivo de origem, onde o ganho e real.
-            vol = max(0.0, min(float(s.get("volume", 1.0) or 0), 1.0))
+            vol = sfx_level(s)
             # BUG ATE 2026-07-31: o SFX entrava INTEIRO no mix, ignorando o corte
             # feito na timeline (user: "as sfx que tem corte nao estao cortando").
             # Agora respeita srcStart + duracao do clip; fades continuam sendo
@@ -822,6 +853,8 @@ def ensure_audio_stems(cfg, project_dir):
             # existindo, mas DEPOIS do amix (ver o atrim no fim do filtro), que
             # e onde ela devia estar desde o comeco: o que nao pode passar do
             # fim do video e a MISTURA, nao cada som isolado.
+            if s.get('audioKeys'):
+                ch += ',' + audio_envelope(s)
             ch += f",adelay={delay_ms}|{delay_ms}[s{ff_idx}]"
             filters.append(ch)
             ff_idx += 1
@@ -866,11 +899,13 @@ def ensure_audio_stems(cfg, project_dir):
             # PARIDADE COM PREVIEW: volume aplicado como esta no config, SEM boost.
             # O boost 5x antigo fazia -30dB virar -16dB no render ("musica nao
             # baixou") — user ajusta o volume no Klipe e o render tem que obedecer.
-            vol = min(m.get("volume", 0.07), 1.0)
+            vol = sfx_level({'volume': 0.07, **m})
             fadeIn = m.get("fadeIn", 0)
             fadeOut = m.get("fadeOut", 0)
             tmp = project_dir / f".m{i}.wav"
             chain = [f"[0:a]atrim=start={srcStart},asetpts=PTS-STARTPTS,volume={vol}"]
+            if m.get('audioKeys'):
+                chain.append(audio_envelope(m))
             if fadeIn > 0:
                 chain.append(f"afade=t=in:st=0:d={fadeIn:.3f}")
             if fadeOut > 0:
@@ -951,7 +986,8 @@ def build_audio_filter_graph(cfg, audio_inputs, src_audio="0:a"):
         if src_offset > 0:
             chain.append(f"atrim=start={src_offset},asetpts=PTS-STARTPTS")
         # mesmo teto do preview e do caminho de stems (ver nota acima)
-        chain.append(f"volume={min(float(vol), 1.0):.4f}")
+        value = sfx_level(params) if kind == 'sfx' else min(float(vol), 1.0)
+        chain.append(f"volume={value:.8f}")
         clip_dur_s = clip_dur_ms / 1000
         # Helper pra formatar floats sem notacao cientifica (ffmpeg nao parseia 2.26e-14)
         def _f(v):
@@ -1270,9 +1306,19 @@ def main_video_transform_filters(cfg, source_label, width, height):
     return parts, current
 
 
+def uses_source_color(b):
+    # Match KlipeBrollAnim.useSourceColor. Independent overlays retain their own RGB.
+    if not b.get('foreground') or not b.get('alpha'):
+        return False
+    from motioncore.broll_anim import animado
+    linked = b.get('useSourceColor', str(b.get('id') or '').startswith(('bgremove-', 'frente-')))
+    return bool(linked and not b.get('posX') and not b.get('posY') and
+                float(b.get('scale') or 1) == 1 and not animado(b))
+
+
 def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
                               gpu_pipeline=False, skip_titles=False,
-                              titles_indiv=None):
+                              titles_indiv=None, color_plan=None):
     """Constroi filter_complex pra video.
 
     Pipeline:
@@ -1299,9 +1345,14 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
     camera = grade_filters(cfg, PUBLIC)
 
     # Combina aspect + color + zoom em uma chain
-    src_chain_parts = [aspect_chain]
+    from motioncore.camera_grade import noise_filter
+    nr = noise_filter(cfg)
+    src_chain_parts = ([nr] if nr else []) + [aspect_chain]
     if framing:
         src_chain_parts.append(framing)
+    if color_plan is not None:
+        color_plan['vf']=','.join(src_chain_parts+['format=gbrp'])
+        color_plan['prefix']='[0:v]'+','.join(src_chain_parts+([camera] if camera else []))
     if camera:
         src_chain_parts.append(camera)
     if color_chain:
@@ -1309,6 +1360,7 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
     if zoom_expr:
         src_chain_parts.append(apply_zoom_to_source(zoom_expr, origin_y_expr, use_cuda=False, w=W, h=H))
 
+    if cfg.get("_master10"):src_chain_parts.append("format=yuv422p10le")
     parts.append(f"[0:v]{','.join(src_chain_parts)}[src_processed]")
     source_label = "src_processed"
     transform_parts, source_label = main_video_transform_filters(cfg, source_label, W, H)
@@ -1318,6 +1370,12 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
     broll_intervals = []
     broll_pos = []          # canto onde cada camada entra (posX/posY + escala)
     brolls_cfg = cfg.get("brolls", [])
+    linked = [i for i,b in enumerate(brolls_cfg[:n_brolls_inputs]) if uses_source_color(b)]
+    if linked:
+        # Split AFTER all source corrections and framing, BEFORE titles or graphics.
+        pads = ''.join(f'[graded{i}]' for i in linked)
+        parts.append(f'[{source_label}]split={1+len(linked)}[graded_main]{pads}')
+        source_label = 'graded_main'
     for i in range(n_brolls_inputs):
         b = brolls_cfg[i]
         start = b["startSec"]
@@ -1368,12 +1426,25 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
         spd_chain = "" if abs(vel - 1.0) < 1e-3 else \
             f"setpts=(PTS-STARTPTS)/{vel:.4f}+{start}/TB,"
 
+        # Câmera e placa entram na grade da timeline. O seek do demuxer
+        # pode deixar o primeiro timestamp uma fração após a troca.
+        if b.get("multicam") or b.get("surface") or b.get("surfaceSource"):
+            spd_chain = f"setpts=round((PTS-STARTPTS)/{vel:.8f}+{start}/TB),"
+
         # Splits gerados pela nossa pipeline ja saem em WxH exatos — pular o
         # swscale por frame (no-op caro em 14 branches simultaneas)
         is_our_split = "/splits/" in str(b.get("src", "")) and esc == 1
         scale_chain = "" if is_our_split else (
             f"scale={lw}:{lh}:force_original_aspect_ratio=increase,crop={lw}:{lh},")
 
+        if i in linked:
+            # Only the right half (matte) is useful. The baked left half is stale.
+            parts.append(f"[{i+1}:v]{prefix}crop=iw/2:ih:iw/2:0,scale={W}:{H},"
+                         f"format=gray,{spd_chain}trim=start={start}:end={end}[ba{i}]")
+            parts.append(f"[graded{i}]format=yuva420p[bc{i}]")
+            parts.append(f"[bc{i}][ba{i}]alphamerge=shortest=1"
+                         f"{op_chain}{fade_chain}[b{i}]")
+            continue
         if b.get("alpha"):
             # Camada cor|alpha: metade esquerda e a cor, direita e o alpha em
             # tons de cinza. `split` e obrigatorio — um pad de filtro so pode ser
@@ -1412,6 +1483,7 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
         )
 
     # 3. Sequential overlays brolls (CPU)
+    over_fmt = "yuv422p10" if cfg.get("_master10") else "auto"
     cur_label = source_label
     for i, (start, end) in enumerate(broll_intervals):
         if brolls_cfg[i].get("foreground"):
@@ -1420,7 +1492,7 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
         ox, oy = broll_pos[i] if i < len(broll_pos) else (0, 0)
         parts.append(
             f"[{cur_label}][b{i}]overlay={ox}:{oy}:enable='gte(t+0.0000001,{start})*lt(t+0.0000001,{end})':"
-            f"format=auto[{next_label}]"
+            f"format={over_fmt}[{next_label}]"
         )
         cur_label = next_label
 
@@ -1499,7 +1571,7 @@ def build_video_filter_graph(cfg, n_brolls_inputs, titles_input_idx,
             ox, oy = broll_pos[i]
             target = "vout" if index == len(foreground)-1 else f"v_foreground_{i}"
             parts.append(f"[{current}][b{i}]overlay={ox}:{oy}:"
-                         f"enable='gte(t,{start})*lt(t,{end})':"
+                         f"enable='gte(t+0.0000001,{start})*lt(t+0.0000001,{end})':"
                          f"eof_action=pass:repeatlast=0:format=auto[{target}]")
             current = target
 
@@ -1535,6 +1607,45 @@ def _tem_nvenc(codec_nvenc):
     return ok
 
 
+def routed_stems(cfg, directory, cache):
+    groups = (cfg.get('audioMix') or {}).get('groups') or []
+    ids = {g['id'] for g in groups[:8]}
+    if not ids:
+        return ensure_audio_stems(cfg, cache)
+    ungrouped = {key: [c for c in cfg.get(key, []) if c.get('sfxGroup') not in ids]
+                 for key in ('sfx', 'musicTracks')}
+    return ensure_audio_stems({**cfg, **ungrouped}, Path(directory))
+
+
+def mix_bus(cfg, paths, directory):
+    """Usa o DSP da prévia nos stems sem modificar o cache da edição."""
+    target = Path(directory) / "mix.f32"
+    gain = 0 if cfg.get("videoMuted") else float(cfg.get("videoVolume", 1) or 0)
+    mix = cfg.get('audioMix') or {}
+    paths, routes = list(paths), [0, 1, 2]
+    for i, group in enumerate((mix.get('groups') or [])[:8]):
+        sub = {key: [c for c in cfg.get(key, []) if c.get('sfxGroup') == group['id']]
+               for key in ('sfx', 'musicTracks')}
+        if not any(sub.values()):
+            continue
+        folder = Path(directory) / f'group{i}'
+        folder.mkdir(exist_ok=True)
+        stems = _audio_layers({**cfg, **sub}, folder, paths[0], 'temporary', time.time())
+        for lane, key in enumerate(('sfx', 'musicTracks'), 1):
+            if sub[key]:
+                routes.append(3 + 3*i + lane)
+                paths.append(stems[lane])
+    voice = sorted(({k: c[k] for k in ('startSec', 'endSec', 'audioKeys', 'sfxGainDb', 'sfxGroup') if k in c}
+                    for c in cfg.get('videoClips', []) if c.get('audioKeys') or c.get('sfxGroup') or c.get('sfxGainDb')),
+                   key=lambda c: c['startSec'])
+    job = dict(paths=list(map(str, paths)), routes=routes, voice=voice, output=str(target), mix=mix,
+               gain=max(0, min(1, gain)), seconds=float(cfg["videoDuration"]))
+    node = os.environ.get("KLIPE_NODE") or shutil.which("node") or "node"
+    subprocess.run([node, str(ROOT / "tools" / "mix-audio.cjs")],
+                   input=json.dumps(job).encode(), check=True)
+    return target
+
+
 def render_composite(cfg, titles_mov, out_path, ass_path=None,
                      audio_from_source_only=False, video_bitrate="12M",
                      gpu_pipeline=False, force_bw=False, skip_titles=False,
@@ -1559,7 +1670,10 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
 
     # A LUT e a perspectiva por quadro operam em memória do host.
     # Manter o encoder NVENC quando disponível.
-    if gpu_pipeline and (cfg.get('cameraLuts') or any(
+    if sys.platform == 'darwin':
+        gpu_pipeline = False
+    if gpu_pipeline and (cfg.get('cameraLuts') or cfg.get('videoNoise') or any(
+            c.get('cameraGrade') or c.get('colorNodes') or c.get('lutLayers') or c.get('advancedGrade') for c in cfg.get('videoClips', [])) or any(
             z.get('direction') == 'framing' for z in cfg.get('zooms', []))):
         gpu_pipeline = False
     # Inputs com hwaccel cuda quando gpu_pipeline=True
@@ -1575,6 +1689,9 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     # camada cor|alpha do tamanho do quadro, com as contas do preview
     # (motioncore/broll_anim.py). Daqui pra baixo é um b-roll `alpha` comum.
     from motioncore.broll_anim import assar_animados
+    # Baking animation removes the pose. Resolve links before that happens.
+    planes = {b['surface']['parent'] for b in cfg.get('brolls', []) if isinstance(b.get('surface'), dict) and b['surface'].get('parent')}
+    cfg = dict(cfg, brolls=[dict(b, useSourceColor=uses_source_color(b), surfaceSource=b.get('id') in planes) for b in cfg.get('brolls', [])])
     cfg = assar_animados(cfg, PUBLIC, CACHE_BASE / "brolls_anim", FFMPEG_EXTERNAL, log=log)
 
     inputs_with_flags.append(
@@ -1594,6 +1711,11 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
         # `-itsoffset` alinha o broll com a timeline sem fabricar frame vazio
         # antes dele (ver a nota no filtro, onde o `tpad` foi removido).
         flags = ["-itsoffset", str(b["startSec"])]
+        pinned = b.get("multicam") or b.get("surface") or b.get("surfaceSource")
+        if pinned:
+            # A âncora vem do setpts. Com itsoffset antes do seek o FFmpeg
+            # pode entregar também os quadros desde o keyframe anterior.
+            flags = []
         # `srcStart` = ponto de entrada NA FONTE (o corte de entrada do clipe).
         # Como `-ss` de INPUT ele custa zero — o decoder pula direto pro ponto,
         # em vez de decodificar e jogar fora. Junto com o `-itsoffset`: o frame
@@ -1602,7 +1724,11 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
         # preview ja respeitava o corte — o arquivo saia diferente da tela.
         src_start = float(b.get("srcStart", 0) or 0)
         if src_start > 0:
-            flags = ["-ss", f"{src_start:.3f}"] + flags
+            if pinned:
+                # Arredondar para cima em milissegundos pode pular o quadro desejado.
+                flags = ["-ss", f"{max(0,src_start-0.0001):.6f}"] + flags
+            else:
+                flags = ["-ss", f"{src_start:.3f}"] + flags
         if gpu_pipeline:
             flags += ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
         inputs_with_flags.append((flags, str(bsrc)))
@@ -1652,7 +1778,17 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     audio_inputs = []
     use_stems = False
     stem_inputs = []  # input indices for voice/sfx/music
-    if not audio_from_source_only:
+    mix_folder = mix_index = None
+    automated = any(c.get('audioKeys') or c.get('sfxGainDb') for k in ('videoClips', 'sfx', 'musicTracks') for c in cfg.get(k, []))
+    if not audio_from_source_only and (cfg.get("audioMix") or automated):
+        import tempfile
+        mix_folder = tempfile.TemporaryDirectory(dir=CACHE_BASE, prefix="audio-")
+        stems = routed_stems(cfg, mix_folder.name, (PUBLIC / cfg["videoSrc"]).parent)
+        mix_index = len(inputs_with_flags)
+        inputs_with_flags.append((["-f","f32le","-ar","48000","-ac","2"],
+                                  str(mix_bus(cfg, stems, mix_folder.name))))
+        log("  Klipe Audio: mixagem estéreo a 48 kHz")
+    elif not audio_from_source_only:
         proj_dir = (PUBLIC / cfg["videoSrc"]).parent
         n_audio = len(cfg.get("sfx", [])) + len(cfg.get("musicTracks", []))
         # Use stems se ha 3+ audios (worth the pre-mix cost) OU stems ja existem
@@ -1688,16 +1824,18 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     # Build filter graphs
     cfg_brolls_filtered = dict(cfg)
     cfg_brolls_filtered["brolls"] = brolls_added
+    cfg_brolls_filtered["_master10"] = codec=="prores"
     # Force B&W test: override colorCorrection.saturation = -100
     if force_bw:
         cc = dict(cfg_brolls_filtered.get("colorCorrection", {}) or {})
         cc["saturation"] = -100
         cfg_brolls_filtered["colorCorrection"] = cc
         log("MODO TESTE P&B: forcando saturation=-100 (saida deve ser preto e branco)")
+    color_plan = {}
     video_filter = build_video_filter_graph(cfg_brolls_filtered, n_brolls, titles_idx,
                                              gpu_pipeline=gpu_pipeline,
                                              skip_titles=skip_titles,
-                                             titles_indiv=titles_indiv)
+                                             titles_indiv=titles_indiv, color_plan=color_plan)
     if skip_titles:
         log("MODO --no-titles: pulando overlay do titles.mov no composite (cache continua valido)")
 
@@ -1719,6 +1857,9 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     if audio_from_source_only:
         filter_complex = video_filter
         audio_map = ["-map", src_audio]
+    elif mix_index is not None:
+        filter_complex = video_filter
+        audio_map = ["-map", f"{mix_index}:a"]
     elif use_stems:
         # Mix dos 3 stems (voice + sfx + music ja mixados em inputs separados)
         # voice em 1.0, sfx em 1.0, music em 1.0 (volumes ja embutidos nos stems)
@@ -1735,7 +1876,7 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
         filter_complex = video_filter + ";" + audio_filter
         audio_map = ["-map", audio_label]
 
-    pipeline_label = "GPU pipeline (NVDEC+scale_cuda+NVENC)" if gpu_pipeline else "NVENC encode-only"
+    pipeline_label = "GPU pipeline (NVDEC+scale_cuda+NVENC)" if gpu_pipeline else "encode " + encoder
     log(f"Composite [{pipeline_label}]: 1 source + {n_brolls} brolls + 1 titles + {len(audio_inputs)} audios -> {out_path.name}")
     log(f"  filter_complex: {len(filter_complex)} chars")
 
@@ -1775,9 +1916,11 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     # Ate aqui NVENC era o unico caminho: numa maquina sem placa NVIDIA o
     # render nao ficava lento, ele MORRIA no fim, depois do trabalho todo
     # feito. "auto" pergunta antes e cai pra CPU em vez de perder tudo.
-    usar_gpu = {"gpu": True, "cpu": False}.get(encoder, _tem_nvenc(nvenc_codec))
-    if encoder == "auto" and not usar_gpu:
-        log("  NVENC nao respondeu nesta maquina -> encodando na CPU")
+    mac = sys.platform == 'darwin'
+    hw = accelerator(codec)
+    size = (int(cfg.get('width',1920)), int(cfg.get('height',1080)))
+    vt = mac and encoder != 'cpu' and hw and probe_encoder(FFMPEG_EXTERNAL, hw, *size)
+    usar_gpu = not mac and codec != "prores" and encoder != "cpu" and (encoder == "gpu" or _tem_nvenc(nvenc_codec))
 
     # FPS output forcado pra evitar VFR que causa A/V desync.
     # Source 24fps + titles_indiv 30fps + brolls fps variavel -> sem -r/fps_mode
@@ -1785,7 +1928,14 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     # Preserve taxas fracionarias como 24000/1001 no CFR de saida.
     out_fps = cfg.get("fps", 30)
 
-    if usar_gpu:
+    if codec == "prores":
+        cmd.extend(["-c:v","prores_ks","-profile:v","3","-pix_fmt","yuv422p10le","-threads","8"])
+    elif vt:
+        log(f"  Codec {hw} (VideoToolbox)")
+        flags = apple_flags(hw, *size)
+        position = len(cmd)
+        cmd.extend(flags)
+    elif usar_gpu:
         log(f"  Codec: {codec} -> {nvenc_codec} (GPU, cq={nvenc_cq})")
         cmd.extend([
             "-c:v", nvenc_codec,
@@ -1818,7 +1968,11 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
         # cortando silencios da fala. Solucao: video CFR + audio puro (sem resample).
         "-r", str(out_fps),
         "-fps_mode", "cfr",
-        "-c:a", "aac", "-b:a", "192k",
+        # A cópia local já traz o áudio original compatível com MP4.
+        # Preserve os pacotes apenas no modo que solicita áudio direto da fonte.
+        *(["-c:a","pcm_s24le","-ar","48000"] if codec=="prores" else ["-c:a", "copy"] if audio_from_source_only and src_audio == "0:a" and
+          re.fullmatch(r"base-camera-[0-9a-f]{24}\.mp4", source.name) else
+          ["-c:a", "aac", "-b:a", "192k"]),
         "-movflags", "+faststart",
         # Garante duracao = duracao do source (ou test_duration se setado)
         "-t", str(test_duration if test_duration else cfg["videoDuration"]),
@@ -1826,9 +1980,39 @@ def render_composite(cfg, titles_mov, out_path, ass_path=None,
     ])
 
     t0 = time.time()
+    # Never truncate a shared source. Commit the new render after FFmpeg succeeds.
+    import uuid
+    staged = out_path.with_name(".render-" + uuid.uuid4().hex + out_path.suffix)
+    cmd[-1] = str(staged)
     try:
-        r = rodar_ffmpeg(cmd, capture_output=True, text=True, errors="replace")
+        r = None
+        if (os.name=='nt' and usar_gpu and not gpu_pipeline and os.getenv('KLIPE_COLOR_CPU')!='1'
+                and any(c.get('cameraGrade') or c.get('colorNodes') or c.get('advancedGrade') for c in cfg.get('videoClips',[]))):
+            try:
+                from motioncore.color_gpu import render
+                r=render(cmd,source,cfg_brolls_filtered,PUBLIC,color_plan,filter_script,
+                         filter_complex,len(inputs_with_flags),comando_compacto,log)
+            except Exception as err:
+                log(f'Klipe Color: usando os filtros de CPU ({str(err)[:300]})')
+                filter_script.write_text(filter_complex,encoding='utf-8')
+        if r is None:
+            r = rodar_ffmpeg(cmd, capture_output=True, text=True, errors="replace")
+        if r.returncode and vt and encoder == 'auto':
+            log("  VideoToolbox falhou. Repetindo a exportação por software.")
+            hevc = codec == 'h265'
+            cmd[position:position+len(flags)] = [
+                '-c:v', 'libx265' if hevc else 'libx264', '-preset', 'fast',
+                '-crf', '23' if hevc else '19', '-pix_fmt', 'yuv420p',
+                *(['-tag:v', 'hvc1'] if hevc else [])]
+            r = rodar_ffmpeg(cmd, capture_output=True, text=True, errors="replace")
+        if r.returncode == 0:
+            if staged.stat().st_size == 0:
+                raise ValueError("Render vazio, versão anterior preservada.")
+            os.replace(staged, out_path)
     finally:
+        staged.unlink(missing_ok=True)
+        if mix_folder:
+            mix_folder.cleanup()
         if isinstance(titles_mov,list) and temporario:
             temporario.cleanup()
     elapsed = time.time() - t0
@@ -1864,7 +2048,7 @@ def main():
                     help="Skip overlay do titles.mov no composite final (cache continua valido)")
     ap.add_argument("--no-captions", action="store_true",
                     help="Forca showCaptions=False no overlay (invalida cache, re-render motor de navegador)")
-    ap.add_argument("--codec", default="h264", choices=["h264", "h265", "av1"],
+    ap.add_argument("--codec", default="h264", choices=["h264", "h265", "av1", "prores"],
                     help="Codec NVENC: h264 (universal) | h265 (-40%% tamanho) | av1 (RTX 40+/50)")
     # PADRAO desde que o MotionCore passou a cobrir os estilos: este caminho
     # manda cada title pro Skia e so o que nao estiver portado vai pro Chrome.
@@ -1912,6 +2096,7 @@ def main():
     # em qualquer editor) ou so o nome, que cai em output/ como antes.
     _o = Path(out_name)
     out_path = _o if _o.is_absolute() else _pasta_de_saida(cfg) / _o.name
+    if args.codec=="prores" and out_path.suffix.lower()!=".mov":ap.error("ProRes requer um arquivo .mov")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     log(f"=== ForgeRender Lite started ===")
@@ -1926,6 +2111,15 @@ def main():
     has_foreground = any(b.get("foreground") for b in cfg.get("brolls", []))
     if has_foreground and not args.no_titles:
         args.per_title = True
+    if args.test_duration is not None:
+        if not 0 < args.test_duration:
+            ap.error("Duração do teste inválida")
+        # Não encurtar os clipes na fronteira: a saída animada mudaria.
+        for key in ("titles","brolls","shapes","captions","musicTracks","sfx"):
+            if cfg.get(key):
+                cfg[key]=[c for c in cfg[key] if c.get("startSec",0)<args.test_duration]
+    if args.no_titles:
+        args.per_title=False
     if args.per_title:
         # Phase 2: per-title cache. Cada title eh um MOV separado.
         # Captions E SHAPES precisam de TitlesOverlay monolithic separado:

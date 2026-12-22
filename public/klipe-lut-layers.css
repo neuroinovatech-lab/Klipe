@@ -1,0 +1,38 @@
+.kl-stack { --lk:#80caff; --lk-line:var(--border-hi); color:var(--text); font:11px/1.35 'DM Sans',system-ui,sans-serif; margin:4px 0 12px; }
+.kl-stack [hidden] {display:none!important}
+.kl-stack .kl-title,.kl-stack .kl-head,.kl-stack .kl-actions,.kl-stack .kl-entry,.kl-stack .kl-mix,.kl-stack .kl-switch {display:flex;align-items:center;gap:5px}
+.kl-stack .kl-title {justify-content:space-between;margin:4px 0 10px}
+.kl-stack strong {font-size:13px;letter-spacing:-.2px}
+.kl-stack button {background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;font:inherit;color:var(--med);padding:3px;border:none;border-radius:5px;height:23px;min-width:21px}
+.kl-stack button:hover:not(:disabled) {color:var(--text);background:var(--s3)}
+.kl-stack button:disabled {opacity:.34;cursor:default}
+.kl-stack .kl-switch {border:1px solid var(--border);padding:2px;gap:1px;border-radius:7px;background:var(--bg)}
+.kl-stack .kl-switch button {height:21px;font-size:10px;padding:2px 7px}
+.kl-stack .kl-switch button[aria-pressed=true] {background:var(--accent);color:white}
+.kl-stack .kl-switch button[data-compare=before][aria-pressed=true] {background:#875114}
+.kl-stack .kl-node {border:1px solid var(--border);border-left:3px solid #57b2f5;background:var(--s2);padding:6px 9px 7px;border-radius:8px;position:relative}
+.kl-stack .kl-node+.kl-node {margin-top:12px;border-left-color:#43c8af}
+.kl-stack .kl-node+.kl-node:before {content:"";position:absolute;top:-13px;left:29px;height:11px;width:2px;background:var(--lk-line)}
+.kl-stack .kl-node+.kl-node:after {content:"";position:absolute;top:-8px;left:27px;width:6px;height:6px;border-right:1px solid var(--med);border-bottom:1px solid var(--med);transform:rotate(45deg)}
+.kl-stack .kl-node.kl-muted {border-left-color:var(--dim);background:var(--panel)}
+.kl-stack .kl-muted select,.kl-stack .kl-muted .kl-mix {opacity:.55}
+.kl-stack .kl-node.kl-over {outline:2px solid var(--lk)}
+.kl-stack .kl-head {gap:2px;margin-bottom:4px}
+.kl-stack .kl-grip {display:flex;cursor:grab;color:var(--med);padding:4px 3px;margin-left:-6px}
+.kl-stack .kl-head b {font:600 11px monospace;color:var(--text)}
+.kl-stack .kl-label {flex:1;color:var(--med);font-size:10px;margin-left:5px}
+.kl-stack [data-do=toggle][aria-pressed=true] {color:var(--lk)}
+.kl-stack [data-do=remove]:hover {color:#ff9090}
+.kl-stack select,.kl-stack input[type=number],.kl-stack .kl-entry input {display:block;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:5px;min-width:0;font:inherit;padding:5px 6px;width:100%;height:28px}
+.kl-stack select {cursor:pointer}
+.kl-stack .kl-mix {margin-top:6px;color:var(--med)}
+.kl-stack .kl-mix input[type=range] {flex:1;min-width:0;width:0;accent-color:var(--lk);height:16px;cursor:pointer}
+.kl-stack .kl-mix input[type=number] {height:22px;width:40px;text-align:center;padding:2px;font-variant-numeric:tabular-nums}
+.kl-stack input::-webkit-inner-spin-button {appearance:none}
+.kl-stack .kl-actions {margin:9px 0 6px;flex-wrap:wrap}
+.kl-stack .kl-actions button,.kl-stack .kl-entry [data-do=store] {border:1px solid var(--lk-line);height:29px;flex:auto;color:var(--text);font-size:10.5px;white-space:nowrap;padding:3px 6px}
+.kl-stack .kl-actions [data-do=add],.kl-stack .kl-entry [data-do=store] {background:var(--accent);color:#fff;border-color:transparent}
+.kl-stack .kl-entry {margin-top:7px}
+.kl-stack .kl-warning {margin:7px 0;color:var(--amber);line-height:1.45}
+.kl-stack .kl-presets select:disabled {display:none}
+.kl-stack button:focus-visible,.kl-stack select:focus-visible {outline:2px solid var(--lk)}

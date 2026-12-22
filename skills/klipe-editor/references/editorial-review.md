@@ -103,3 +103,7 @@ states, text clipping, safe areas, and voice versus music/SFX by listening. The
 assistant's structural report does not measure intelligibility or guarantee
 perfect person segmentation. Verify the actual exported affected range when
 changing composition. Name only checks actually run and disclose outstanding ones.
+
+## Trilha, efeitos e entrega
+
+Se o pedido for apenas tratamento de imagem, preserve o áudio original e a sincronia. Se o projeto incluir montagem sonora, compare opções curtas sob a mesma fala. Observe emoção, andamento, transições e espaço para as palavras. Mantenha voz, música e efeitos editáveis em separado. Confira os trechos de fala mais baixa, os cortes e o resultado em alto-falante pequeno. Antes de recomendar uma faixa para publicação, confirme a origem e o uso previsto com o fornecedor e guarde os dados da licença com a versão final. Consulte [Som e distribuição](shootify.md#som-e-distribuição) quando aplicável.

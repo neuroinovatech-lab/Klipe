@@ -14,6 +14,13 @@ Depois:
 """
 from __future__ import annotations
 
+if __package__:
+    from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+else:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import argparse
 import json
 import shutil
@@ -23,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 # arrays com (startSec, endSec) que precisam ser recortados junto
 LISTAS_TEMPORAIS = ["captions", "titles", "brolls", "sfx", "zooms", "shapes",

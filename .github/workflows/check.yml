@@ -19,7 +19,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Configurar Python
         uses: actions/setup-python@v5
@@ -28,6 +28,14 @@ jobs:
 
       - name: Validar servidor Node
         run: npm run check
+
+      - name: Testar portabilidade de mídia e instalação limpa
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          bash -n "mac/Instalar Klipe.command"
+          bash -n mac/abrir_klipe.sh
+          node --test tests/media-paths.test.cjs tests/resistencia.test.cjs tests/cena-html.test.cjs tests/klipe-motion-sequence.test.cjs
+          python -m unittest discover -s tests -p 'test_media_paths.py'
 
       - name: Testar atualizacoes Git e protecao dos projetos
         run: node --test tests/update-api.test.cjs
@@ -65,4 +73,4 @@ jobs:
         run: python -m compileall -q -x "(^|/)(node_modules|\.git)/" .
 
       - name: Validar JSON
-        run: python -c "import json,pathlib; [json.loads(p.read_text(encoding='utf-8-sig')) for p in pathlib.Path('.').rglob('*.json')]"
+        run: python -c "import json,pathlib; [json.loads(p.read_text(encoding='utf-8-sig')) for p in pathlib.Path('.').rglob('*.json') if 'node_modules' not in p.parts]"

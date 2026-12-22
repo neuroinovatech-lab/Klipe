@@ -17,6 +17,7 @@
 
 # ── o motor ──────────────────────────────────────────────────────────────
 skia-python==144.0.post2      # desenha títulos, legendas e cenas do DSL
+scipy==1.15.3                 # processamento de áudio e automação de drop
 numpy==2.2.6                  # buffer de pixels entre o skia e o ffmpeg
 
 # ── transcrição ──────────────────────────────────────────────────────────
@@ -51,3 +52,14 @@ pillow==12.2.0
 # deixa o Skia rasterizar na placa. Medido: 391 s -> 15 s no video de marca.
 # Sem ele o Klipe renderiza igual, na CPU, so mais devagar.
 glfw>=2.7
+
+# Base de imagem por camera: timestamps e validacao da midia original.
+av>=18.0.0
+
+# Fusion — modelos GLB com iluminação e câmera 3D
+moderngl>=5.12,<6
+
+opencolorio==2.4.2
+rawpy==0.25.1
+tifffile==2025.6.11
+opencv-python-headless==4.12.0.88  # rastreamento de superfícies

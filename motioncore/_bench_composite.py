@@ -9,12 +9,19 @@ Roda variantes sobre 60s do material real e cronometra.
 """
 from __future__ import annotations
 
+if __package__:
+    from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+else:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import subprocess
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 SRC = ROOT / "public" / "projects" / "mascaramento-autismo" / "video_cut.mp4"
 OVERLAY = ROOT / "output" / ".forge_cache" / "a8f7ee7aff75" / "titles.mov"
 SAIDA = ROOT / "output" / "_bench_comp"

@@ -17,6 +17,7 @@ Só escuta em 127.0.0.1. Não é pra ficar exposto.
 """
 from __future__ import annotations
 
+from .media_codec import h264 as _h264
 import hashlib
 import json
 import sys
@@ -132,7 +133,7 @@ def _transcodificar(mov: Path, destino: Path, w: int, h: int) -> bool:
          f"[0:v]scale={lw}:{lh},format=rgba,split=2[c][a];"
          f"[c]format=yuv420p[cc];[a]alphaextract,format=yuv420p[aa];"
          f"[cc][aa]hstack=inputs=2",
-         "-c:v", "h264_nvenc", "-preset", "p4", "-cq", "26",
+         *_h264(26, "p4", exe=FFMPEG, width=2*lw, height=lh),
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(destino)],
         capture_output=True)
     return r.returncode == 0 and destino.exists() and destino.stat().st_size > 1000
@@ -158,7 +159,7 @@ def assar(corpo: dict) -> dict:
     spec["startSec"], spec["endSec"] = 0.0, max(dur, 1.0 / fps)
 
     chave = hashlib.sha1(
-        json.dumps([spec, w, h, fps], sort_keys=True, ensure_ascii=False).encode()
+        json.dumps([spec, w, h, fps]+(['motion30'] if spec.get('fusion') else []), sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()[:16]
     destino = CACHE / f"{chave}.mp4"
     rel = f".preview_cache/{chave}.mp4"

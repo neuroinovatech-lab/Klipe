@@ -73,6 +73,20 @@ class Updater {
         parent = path.dirname(parent);
       }
     }
+    // Verifique apenas linhas novas do código de execução, antes do merge.
+    const mediaFiles = files.filter(n => /^(?:[^/]+|motioncore\/.+|tools\/.+)\.(?:py|cjs|js)$/i.test(n) && !/\.test\./.test(n));
+    if (mediaFiles.length) {
+      const changes = await this.git(['diff','--no-ext-diff','--no-textconv','-U0','--no-color',
+        '--diff-filter=ACMRT',current,latest,'--',...mediaFiles.map(n=>':(literal)'+n)]);
+      let file = '';
+      for (const line of changes.split('\n')) {
+        if (line.startsWith('+++ b/')) file = line.slice(6);
+        if (!/^\+(?!\+\+|\s*(?:#|\/\/))/.test(line)) continue;
+        if (/["'](?:[a-z]:[\\/]|\/(?:Users|opt|usr|Volumes)\/)[^"'\r\n]*[\\/](?:ffmpeg|ffprobe)(?:\.exe)?["']/i.test(line)) {
+          throw new Error('Atualização recusada. Caminho fixo de FFmpeg ou FFprobe em ' + file + '. Use o resolvedor local do Klipe.');
+        }
+      }
+    }
     return {current, latest, files, needsInstaller: files.some(requiresInstaller)};
   }
 

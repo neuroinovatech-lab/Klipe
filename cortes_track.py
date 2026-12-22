@@ -14,6 +14,7 @@ os erros sao sempre de fracao de segundo (a cauda da palavra). Propondo primeiro
 o user ve as marcas vermelhas na timeline, arrasta a borda de cada uma, apaga o
 que nao quer — e so entao manda aplicar.
 """
+from motioncore.media_codec import h264 as _h264
 import json, math, os, re, subprocess, sys, wave, bisect, shutil, time
 import numpy as np
 
@@ -234,7 +235,7 @@ def regerar_splits(cfg, pd):
             "[0:v]setpts=PTS-STARTPTS[t];"
             "[1:v]scale=1080:-1:force_original_aspect_ratio=increase,crop=1080:1020,setpts=PTS-STARTPTS[b];"
             "[2:v]format=gray[m];[b][m]alphamerge[ba];[t][ba]overlay=0:900[v]",
-            "-map", "[v]", "-an", "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "22",
+            "-map", "[v]", "-an", *_h264(22, "p5"),
             "-pix_fmt", "yuv420p", "-t", f"{dur:.3f}",
             os.path.join(pd, "splits", nome)], capture_output=True, text=True)
         if r.returncode == 0:
@@ -255,7 +256,7 @@ def codificar(entrada, script, saida, com_audio):
     erro de encoder que ninguem associava ao corte.
     """
     mapa = ["-map", "[v]"] + (["-map", "[a]", "-c:a", "aac", "-b:a", "192k"] if com_audio else [])
-    for cod in (["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "19"],
+    for cod in ([*_h264(19, "p5")],
                 ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]):
         r = subprocess.run([FF, "-y", "-v", "error", "-i", entrada, "-/filter_complex", script,
                             *mapa, *cod, "-pix_fmt", "yuv420p", "-g", "30",

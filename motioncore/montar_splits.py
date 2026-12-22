@@ -22,6 +22,7 @@ Duas coisas que decidem se fica bom ou amador:
 """
 from __future__ import annotations
 
+from .media_codec import h264 as _h264
 import subprocess
 from pathlib import Path
 
@@ -82,8 +83,7 @@ def montar(video: Path, broll: Path, ini: float, dur: float, saida: Path,
          f"crop={LARG}:{altura},setpts=PTS-STARTPTS[b];"
          "[2:v]format=gray[m];[b][m]alphamerge[ba];"
          f"[t][ba]overlay=0:{entrada}[v]",
-         "-map", "[v]", "-an", "-c:v", "h264_nvenc", "-preset", "p5",
-         "-cq", "22", "-pix_fmt", "yuv420p", "-t", f"{dur:.3f}", str(saida)],
+         "-map", "[v]", "-an", *_h264(22, "p5"), "-pix_fmt", "yuv420p", "-t", f"{dur:.3f}", str(saida)],
         capture_output=True)
     return r.returncode == 0 and saida.exists() and saida.stat().st_size > 10000
 

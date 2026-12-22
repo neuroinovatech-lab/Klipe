@@ -2,7 +2,7 @@
 // Importador opcional. O servidor e o editor nunca executam HTML do projeto.
 const fs = require('node:fs');
 const path = require('node:path');
-const {spawn,execFileSync} = require('node:child_process');
+const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const root = path.resolve(__dirname,'..');
 
@@ -24,10 +24,7 @@ async function render(){
     throw new Error('Uso: node tools/cena-html.cjs cena.html novo.mp4 segundos [largura altura fps]');
   if(fs.existsSync(output)) throw new Error('Escolha um novo arquivo de saída.');
   const html=fs.readFileSync(input,'utf8');
-  const conda=path.join(require('node:os').homedir(),'anaconda3','envs','klipe','python.exe');
-  const ffmpeg=process.env.KLIPE_FFMPEG || execFileSync(process.env.PYTHON_EXE ||
-    (fs.existsSync(conda)?conda:process.platform==='win32'?'python':'python3'),
-    ['-B','-c','from motioncore.ffbin import ffmpeg; print(ffmpeg())'],{cwd:root,encoding:'utf8'}).trim();
+  const ffmpeg=require('../klipe-binaries.cjs').resolveBinary('ffmpeg');
   const browser=await playwright().chromium.launch({channel:'chrome',chromiumSandbox:true});
   let proc;
   try {
@@ -42,7 +39,7 @@ async function render(){
         const req=r.request(),url=req.url();
         if(url===base)return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
         for(const lib of ['three-160.min.js','gsap-3.13.min.js','lottie-light-5.13.min.js'])
-          if(url===base+'vendor/'+lib)return r.fulfill({contentType:'text/javascript',path:path.join(root,'public/vendor',lib)});
+          if(url===base+'vendor/'+lib)return r.fulfill({contentType:'text/javascript',path:require('../klipe-vendor.cjs').asset(lib)});
         if(!videos.has(url))return r.abort();
         const file=videos.get(url),total=fs.statSync(file).size;
         const [,ini='0',fim]=/bytes=(\d+)-(\d*)/.exec(req.headers().range||'')||[];

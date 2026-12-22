@@ -27,6 +27,10 @@ FONTS_DIR = Path(__file__).resolve().parent.parent / "public" / "fonts"
 # Espelho literal de `fontFaces` em o template antigo (linhas 28-47).
 # (familia, peso, italico, arquivo)
 FACES: list[tuple[str, int, bool, str]] = [
+    ("Inter Black Limbios", 900, False, "Inter-Black-14.ttf"),
+    ("Source Serif Limbios", 700, True, "SourceSerif4-BoldItalic-54.ttf"),
+    ("Inter SemiBold", 600, False, "Inter-SemiBold.ttf"),
+    ("Source Serif 4 Bold Italic", 700, True, "SourceSerif4-BoldItalic.ttf"),
     ("Gilroy", 800, False, "Gilroy-ExtraBold.ttf"),
     ("Gilroy", 700, False, "Gilroy-Bold.ttf"),
     ("Gotham", 900, False, "Gotham-Black.otf"),

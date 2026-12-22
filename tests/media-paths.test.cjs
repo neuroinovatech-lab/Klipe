@@ -1,0 +1,27 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), os=require('node:os'), path=require('node:path');
+const {resolveBinary}=require('../klipe-binaries.cjs');
+test('Mac ignora programas do Windows e redescobre o par após atualização',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'klipe mídia '));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const [ffmpeg,ffprobe,win]=['ffmpeg','ffprobe','ffmpeg.exe'].map(n=>path.join(root,n));
+  for(const p of [ffmpeg,ffprobe,win])fs.writeFileSync(p,'',{mode:0o755});
+  const opts={root,platform:'darwin',dirs:[root],env:{KLIPE_FFMPEG:win},settings:{ffmpeg_path:win}};
+  fs.writeFileSync(path.join(root,'.klipe-runtime.json'),JSON.stringify({ffmpeg:win,ffprobe:win}));
+  assert.equal(resolveBinary('ffmpeg',opts),ffmpeg);
+  assert.equal(resolveBinary('ffprobe',opts),ffprobe);
+  fs.writeFileSync(path.join(root,'.klipe-runtime.json'),'\uFEFF'+JSON.stringify({ffmpeg}));
+  opts.dirs=[];
+  assert.equal(resolveBinary('ffprobe',opts),ffprobe);
+  assert.equal(resolveBinary('ffmpeg',{...opts,platform:'win32'}),win);
+  const user=path.join(root,'Klipe');
+  fs.mkdirSync(user);
+  fs.writeFileSync(path.join(user,'klipe_settings.json'),'\uFEFF'+JSON.stringify({ffmpeg_path:' '+ffmpeg+' '}));
+  fs.writeFileSync(path.join(root,'klipe_settings.json'),JSON.stringify({ffmpeg_path:win}));
+  fs.writeFileSync(path.join(root,'.klipe-runtime.json'),JSON.stringify({ffmpeg:win,ffprobe:win}));
+  const fresh={root,platform:'darwin',dirs:[],env:{LOCALAPPDATA:root,KLIPE_FFMPEG:win}};
+  assert.equal(resolveBinary('ffmpeg',fresh),ffmpeg);
+  assert.equal(resolveBinary('ffprobe',fresh),ffprobe);
+});

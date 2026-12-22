@@ -28,12 +28,13 @@ TRECHO
 
 Imprime linhas de progresso prefixadas com [PHASE] que o editor-server captura.
 """
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import sys, os, json, subprocess, re, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PROJECTS = ROOT / "public" / "projects"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 PYTHON = sys.executable
 
 def log(phase, msg):
@@ -107,7 +108,7 @@ def main(url, slug=None, trecho=None):
     # Get duration via ffprobe
     log("PROBE", "Extraindo duracao...")
     r = subprocess.run([
-        FFMPEG.replace("ffmpeg.exe", "ffprobe.exe"), "-v", "error",
+        _ffprobe(), "-v", "error",
         "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1",
         str(video_path)
     ], capture_output=True, text=True)
@@ -144,7 +145,7 @@ def main(url, slug=None, trecho=None):
     # cai num tamanho de palpite e a tela desenha cortada errado. So aparece
     # quando alguem OLHA o vídeo, nunca no import — por isso passou batido.
     r = subprocess.run([
-        FFMPEG.replace("ffmpeg.exe", "ffprobe.exe"), "-v", "error",
+        _ffprobe(), "-v", "error",
         "-select_streams", "v:0", "-show_entries", "stream=width,height",
         "-of", "csv=p=0", str(preview_path)
     ], capture_output=True, text=True)

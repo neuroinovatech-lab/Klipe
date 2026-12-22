@@ -20,17 +20,33 @@ fi
 
 # Programas que o instalador escolheu (.klipe-runtime.json). Sem o arquivo
 # (instalacao feita a mao), vale o que estiver no PATH.
+export PATH="/opt/homebrew/opt/node@22/bin:/usr/local/opt/node@22/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 RT="$KLIPE/.klipe-runtime.json"
-ler() { [ -f "$RT" ] && .venv/bin/python -c "import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or '')" "$RT" "$1"; }
-NODE="$(ler node)"; [ -x "$NODE" ] || NODE="$(command -v node || true)"
+ler() { [ -f "$RT" ] && .venv/bin/python -c "import json,sys; print(json.load(open(sys.argv[1], encoding='utf-8-sig')).get(sys.argv[2]) or '')" "$RT" "$1"; }
+NODE="$(ler node)"; [[ -f "$NODE" && -x "$NODE" && "$NODE" != *.exe ]] || NODE="$(command -v node || true)"
 [ -n "$NODE" ] || { echo "KLIPE_FALHA: Node nao encontrado. Rode mac/Instalar Klipe.command."; exit 1; }
-FF="$(ler ffmpeg)"; FP="$(ler ffprobe)"
-[ -x "$FF" ] && export KLIPE_FFMPEG="$FF" && PATH="$(dirname "$FF"):$PATH"
-[ -x "$FP" ] && export KLIPE_FFPROBE="$FP"
-export PATH="$(dirname "$NODE"):$PATH"
+FF="$(.venv/bin/python -c 'from motioncore.ffbin import ffmpeg; print(ffmpeg())')"
+FP="$(.venv/bin/python -c 'from motioncore.ffbin import ffprobe; print(ffprobe())')"
+if [[ ! -x "$FF" || ! -x "$FP" ]]; then
+  echo "KLIPE_FALHA: FFmpeg ou FFprobe indisponível. Rode mac/Instalar Klipe.command."
+  exit 1
+fi
+export KLIPE_FFMPEG="$FF" KLIPE_FFPROBE="$FP"
+export PATH="$(dirname "$NODE"):$(dirname "$FF"):$(dirname "$FP"):$PATH"
 export PYTHON_EXE="$KLIPE/.venv/bin/python"
 
-e_klipe() { curl -s --max-time 3 "http://127.0.0.1:$1/" 2>/dev/null | grep -q "Klipe"; }
+e_klipe() {
+  curl -s --max-time 3 "http://127.0.0.1:$1/" 2>/dev/null | grep -q "Klipe" || return 1
+  # Evita abrir a interface nova com uma versão anterior do servidor em memória.
+  curl -fsS --max-time 3 "http://127.0.0.1:$1/api/klipe/runtime" 2>/dev/null | grep -q '"mediaResolver":2' || return 1
+  if [ -f "$KLIPE/base-camera.js" ]; then
+    curl -s --max-time 2 "http://127.0.0.1:$1/api/base-camera" 2>/dev/null | grep -q '"version":1' || return 1
+  fi
+  if [ -f "$KLIPE/estudio-api.js" ]; then
+    curl -s --max-time 2 "http://127.0.0.1:$1/api/estudio" 2>/dev/null | grep -q '"status":"error"' || return 1
+  fi
+  return 0
+}
 ocupada() { curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" 2>/dev/null || nc -z 127.0.0.1 "$1" >/dev/null 2>&1; }
 
 PREF="${KLIPE_PORT:-3002}"

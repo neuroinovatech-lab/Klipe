@@ -24,6 +24,10 @@ the user's timeline and make the smallest change that satisfies the request.
    [references/editorial-review.md](references/editorial-review.md). Review
    picture and dialogue together before committing a visual or sonic accent.
 
+## Fotografia e continuidade
+
+Para planejar, analisar, editar ou validar imagens de vídeo, consulte [Fotografia e cor](references/fotografia.md). Inclua essas orientações em prompts de vídeo. Em testes de tratamento, use amostras de até 10 segundos.
+
 ## Editing Decisions
 
 - Let the subject and reference determine typography, palette, material, and
@@ -112,3 +116,7 @@ Then:
 
 Do not claim a visual match from config inspection alone. For reference-driven
 work, compare screenshots at equivalent timestamps.
+
+## Estúdio azul e âmbar — Mac, V1, Rec.709
+
+For a locked 16:9 talking-head shot with a centered subject, cool blue wall on one side and warm practical light on the other, read [references/estudio.md](references/estudio.md). Use the installed Estúdio azul e âmbar process for this request if compatible. Do not apply this look automatically to unrelated projects. It operates on the main source, before timeline effects. Keep the original and manual Save.

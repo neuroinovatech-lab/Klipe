@@ -14,6 +14,7 @@ Comportamento:
 - Apos consolidar, todos os timestamps dos titles/zooms/sfx precisam ser ajustados
   (caller decide se faz; recomendado: rodar shift_timestamps depois)
 """
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import argparse
 import json
 import shutil
@@ -25,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PROJECTS = ROOT / "public" / "projects"
 PUBLIC = ROOT / "public"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 
 def consolidate(project: str):

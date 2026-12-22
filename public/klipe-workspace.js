@@ -16,9 +16,11 @@
   if (!toolbar || !$('main-area')) return;
   let stored;
   try { stored = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* Storage is optional. */ }
-  let prefs = normalize(stored);
+  const embeddedShort=window!==parent && new URLSearchParams(location.search).get('painel')==='short';
+  let prefs = normalize(embeddedShort?null:stored);
   let editHeight = null, resizeFrame = 0;
   function remember() {
+    if(embeddedShort)return;
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (_) { /* Storage is optional. */ }
   }
   function resize() {
@@ -54,17 +56,42 @@
   edit.id = 'kw-classic-edit'; review.id = 'kw-classic-review';
   const full = button('Preview em tela cheia', fullscreen, 'maximize');
   const shorts=button('Shorts',()=>{
-    if(prefs.mode!=='edit') setMode('edit');
+    if(prefs.mode!=='edit'||NLE._pagina==='cut') setMode('edit');
     NLE.shortsPanel.toggleSidebar();
     resize();
   });
   shorts.id='kw-shorts';
   shorts.disabled=true;
-  modes.append(edit, review, shorts); bar.append(modes, full); toolbar.after(bar);
+  const color=button('Cor',()=>setMode('cor'));
+  color.id='kw-color';color.disabled=true;
+  const mix=button('Áudio',()=>setMode('audio'));
+  mix.id='kw-audio';mix.disabled=true;
+  const cut=button('Corte',()=>{if(NLE._pagina!=='cut'){setMode('edit');NLE.irParaPagina('cut')}});
+  cut.id='kw-cut';cut.disabled=true;
+  const fusion=button('Fusion',()=>setMode('fusion'));
+  fusion.id='kw-fusion';fusion.disabled=true;
+  modes.append(cut,edit,fusion,color,mix,review,shorts);
+  function reflectCut(){
+    const raw=document.body.classList.contains('pagina-cut');
+    cut.setAttribute('aria-pressed',String(raw));
+    if(raw)edit.setAttribute('aria-pressed','false');
+    if(!raw&&prefs.mode==='edit'&&!$('shorts-sidebar-main')?.classList.contains('open'))edit.setAttribute('aria-pressed','true');
+    const u=new URL(location.href);
+    if(raw)u.searchParams.set('aba','corte');
+    else if(u.searchParams.get('aba')==='corte')u.searchParams.delete('aba');
+    if(u.href!==location.href)history.replaceState(history.state,'',u);
+  }
+  let lastRaw=false;
+  cut.setAttribute('aria-pressed','false');
+  new MutationObserver(()=>{
+    const raw=document.body.classList.contains('pagina-cut');
+    if(raw!==lastRaw){lastRaw=raw;reflectCut()}
+  }).observe(document.body,{attributes:true,attributeFilter:['class']});
+   bar.append(modes, full); toolbar.after(bar);
   $('shorts-sidebar-main')?.querySelector('.ssm-header')?.append(cuts);
   function syncShorts() {
     const open = $('shorts-sidebar-main')?.classList.contains('open') || false;
-    edit.setAttribute('aria-pressed', String(!open && prefs.mode === 'edit'));
+    edit.setAttribute('aria-pressed', String(!open && prefs.mode === 'edit'&&!document.body.classList.contains('pagina-cut')));
     shorts.setAttribute('aria-pressed', String(open));
     const current = new URL(location.href);
     if (open) current.searchParams.set('aba', 'shorts');
@@ -77,8 +104,15 @@
   window.dispatchEvent(new Event('klipe:workspace'));
 
   function apply() {
+    color.setAttribute('aria-pressed',String(prefs.mode==='cor'));
+    if(prefs.mode==='cor') window.KlipeColor.open();
+    else window.KlipeColor.close();
+    mix.setAttribute('aria-pressed',String(prefs.mode==='audio'));
+    window.KlipeAudio?.show(prefs.mode==='audio');
+    fusion.setAttribute('aria-pressed',String(prefs.mode==='fusion'));
+    window.KlipeFusion.show(prefs.mode==='fusion');
     const reviewing = prefs.mode === 'review';
-    edit.setAttribute('aria-pressed', String(prefs.mode === 'edit' && !$('shorts-sidebar-main')?.classList.contains('open')));
+    edit.setAttribute('aria-pressed', String(prefs.mode === 'edit' && !document.body.classList.contains('pagina-cut') && !$('shorts-sidebar-main')?.classList.contains('open')));
     review.setAttribute('aria-pressed', String(reviewing));
     cuts.setAttribute('aria-pressed', String(prefs.mode === 'cuts'));
     document.body.classList.toggle('kw-classic-review', reviewing);
@@ -91,20 +125,22 @@
     resize();
   }
   function setMode(mode) {
-    if ($('shorts-sidebar-main')?.classList.contains('open')) NLE.shortsPanel.toggleSidebar();
+    if(NLE._pagina==='cut')NLE.irParaPagina('edit');
+    if ($('shorts-sidebar-main')?.classList.contains('open') && NLE.shortsPanel.toggleSidebar()===false)return;
     if (mode === 'cuts') {
       if (prefs.mode === 'cuts' || cuts.disabled) return;
       viewer.open();
       prefs = {...prefs, mode};
     } else {
       if (prefs.mode === 'cuts') viewer.close();
-      prefs = normalize({mode});
+      prefs = ['cor','audio','fusion'].includes(mode)?{mode,enabled:false}:normalize({mode});
       remember();
     }
     apply();
     const current = new URL(location.href);
     if (mode === 'cuts') current.searchParams.set('aba', 'cortes');
-    else if (current.searchParams.get('aba') === 'cortes') current.searchParams.delete('aba');
+    else if(['cor','audio','fusion'].includes(mode)) current.searchParams.set('aba',mode);
+    else if(['cor','audio','fusion','cortes','corte'].includes(current.searchParams.get('aba'))) current.searchParams.delete('aba');
     history.replaceState(history.state, '', current);
   }
   async function fullscreen() {
@@ -127,7 +163,17 @@
   window.KlipeWorkspace = {reset: () => setMode('edit'), getState: () => ({...prefs})};
   remember(); apply();
   function ready() {
+    // A configuracao em cache pode terminar antes dos scripts do editor.
+    if(document.readyState==='loading'){
+      document.addEventListener('DOMContentLoaded',ready,{once:true});return;
+    }
     shorts.disabled = false;
+    color.disabled=false;
+    mix.disabled=false;fusion.disabled=false;cut.disabled=false;
+    if(url.searchParams.get('aba')==='fusion')setMode('fusion');
+    if(url.searchParams.get('aba')==='corte')cut.click();
+    if(url.searchParams.get('aba')==='audio')setMode('audio');
+    if(url.searchParams.get('aba')==='cor') setMode('cor');
     cuts.disabled = false;
     if (url.searchParams.get('aba') === 'cortes') setMode('cuts');
     else if (url.searchParams.get('aba') === 'shorts' && !sidebar?.classList.contains('open')) shorts.click();

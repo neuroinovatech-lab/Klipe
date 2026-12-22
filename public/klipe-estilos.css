@@ -1,0 +1,60 @@
+#ks-styles .kv-nav,#ks-styles .kv-tabs,#ks-styles .kv-options{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+#ks-styles .kv-nav{border-bottom:1px solid #383c45;gap:0}
+#ks-styles .kv-nav button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent}
+#ks-styles .kv-nav button[aria-pressed=true]{border-bottom-color:#ffba63;color:#ffcb82}
+#ks-styles .kv-tabs button[aria-pressed=true]{background:#4e3721;color:#ffd8a2}
+#ks-styles .kv-options small{font-size:11px;text-transform:none;letter-spacing:0;color:#a9c4db;font-weight:500}
+#ks-styles .kv-options label:has(:disabled){opacity:.5}
+#ks-styles .kv-picker{display:grid;grid-template-columns:minmax(0,1fr) 32%;gap:16px;margin-top:10px}
+#ks-styles .kv-tabs{margin:0 0 12px}
+#ks-styles .kv-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px;height:clamp(194px,42vh,380px);overflow-y:auto;padding:2px 6px 2px 2px;scrollbar-width:thin;align-content:start}
+#ks-styles .kv-list button{padding:0 0 8px;overflow:hidden;font-size:11px;background:#21252d}
+#ks-styles .kv-list button[aria-pressed=true],#ks-styles .kv-list button:hover{border-color:#ffba63;color:#ffce90;box-shadow:0 0 0 1px #ffba63}
+#ks-styles .kv-list img{width:100%;height:89px;object-fit:cover;display:block;margin-bottom:7px}
+#ks-styles .kv-picker video{border-radius:10px;max-height:clamp(240px,49vh,430px);object-fit:contain;background:#070b13}
+#ks-styles .kv-fields{display:grid;grid-template-columns:minmax(150px,1fr) 56px 76px 100px 88px;gap:9px;margin-top:16px}
+#ks-styles .kv-fields label{display:flex;align-items:stretch;flex-direction:column;font-size:12px}
+#ks-styles .kv-fields :is(input,select){box-sizing:border-box;width:100%;color:white;border:1px solid #373f4b;padding:6px;height:35px;background:#0e131a;border-radius:6px}
+#ks-styles form .kv-learn{display:flex;flex-direction:row;align-items:center;margin:12px 0}
+@media(max-width:660px){#ks-styles .kv-fields{grid-template-columns:1fr 1fr}#ks-styles .kv-fields label:first-child{grid-column:span 2}}
+
+
+#kw-classic-bar #ks-open{color:#ffc374}
+#ks-styles{--ks-accent:#ffba63;box-sizing:border-box;width:min(820px,96vw);max-height:94vh;padding:22px 26px;border-radius:18px;background:#16191f;color:#f5f6fb;border:1px solid #393d46;box-shadow:0 22px 95px #0009;font:14px/1.35 Inter,"Segoe UI",sans-serif;overflow:auto;margin:auto}
+#ks-styles::backdrop{background:#02040ace;backdrop-filter:blur(4px)}
+#ks-styles [hidden]{display:none!important}
+#ks-styles :is(header,.ks-actions,.ks-intro,[data-id=filters],[data-id=palette]){display:flex;align-items:center;gap:10px}
+#ks-styles :is(header>div,.ks-intro>div:first-child){margin-right:auto}
+#ks-styles h2{font:700 25px/1.3 Inter,"Segoe UI",sans-serif;letter-spacing:-1px;margin:2px 0 0}
+#ks-styles small{color:var(--ks-accent);text-transform:uppercase;font-size:10px;letter-spacing:2px;font-weight:700}
+#ks-styles button{color:#e7ebf3;background:#272b34;font-family:inherit;font-size:12px;font-weight:600;padding:9px 14px;cursor:pointer;border:1px solid #393f49;border-radius:8px;transition:background .15s}
+#ks-styles button:hover{background:#383e49}
+#ks-styles button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#ks-styles [data-id=filters]{margin:16px 0 14px;flex-wrap:wrap;gap:7px}
+#ks-styles [data-id=filters] button{border-radius:24px;padding:6px 13px;color:#c6cfdf}
+#ks-styles [data-id=filters] [aria-pressed=true]{color:#ffce89;background:#423221;border-color:#996938}
+#ks-styles [data-id=cards]{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;padding:3px 3px 8px;scrollbar-width:thin;scrollbar-color:#686d75 transparent}
+#ks-styles article{flex:0 0 min(calc((100% - 28px)/3),max(167px,27vh));aspect-ratio:9/16;position:relative;scroll-snap-align:start}
+#ks-styles .ks-card{position:absolute;inset:0;width:100%;height:100%;padding:0;background:#06080c;text-align:left;overflow:hidden;border-radius:13px;border:0;display:block}
+#ks-styles .ks-card[aria-pressed=true]{outline:2px solid var(--ks-accent);outline-offset:1px}
+#ks-styles video{width:100%;height:100%;display:block;object-fit:contain}
+#ks-styles .ks-card span{position:absolute;inset:auto 0 0;padding:42px 14px 15px;background:linear-gradient(transparent,#000d 65%,#000f);font-size:11px;color:#ffcf91;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#ks-styles .ks-card strong{display:block;font-size:17px;letter-spacing:-.4px;color:white;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+#ks-styles :is(.ks-audio,.ks-toggle){position:absolute;top:10px;border-radius:20px;padding:5px 9px;color:white;font-size:11px;background:#0c0d10c9;border:1px solid #ffffff38;line-height:15px}
+#ks-styles .ks-audio{right:9px}#ks-styles .ks-toggle{left:9px}
+#ks-styles .ks-audio[aria-pressed=true]{color:var(--ks-accent)}
+#ks-styles [data-id=settings]{margin-top:7px;border-top:1px solid #353943;padding-top:12px}
+#ks-styles p{margin:5px 0 0;color:#aeb8c9;font-size:12px}
+#ks-styles [data-id=palette]{font-size:12px;gap:5px;white-space:nowrap}
+#ks-styles i{width:15px;height:15px;border-radius:50%;border:1px solid #ffffff50}
+#ks-styles .ks-actions{margin:12px 0;gap:18px;flex-wrap:wrap}
+#ks-styles label{display:flex;align-items:center;gap:6px;font-size:13px;color:#e7ebf9}
+#ks-styles input[type=checkbox]{accent-color:var(--ks-accent);width:15px;height:15px;margin:0}
+#ks-styles .ks-primary{margin-left:auto;background:var(--ks-accent);color:#241501;border-color:transparent;padding:10px 17px}
+#ks-styles .ks-primary:hover{background:#ffcf8a}
+#ks-styles [role=status]:not(:empty){margin-top:13px;color:var(--ks-accent)}
+#ks-styles .ks-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:14px;margin:16px 0}
+#ks-styles form label{flex-direction:column;align-items:stretch}
+#ks-styles form :is(input,select){font:inherit;border-radius:6px;background:#101217;color:white;padding:6px;width:100%;height:36px;border:1px solid #3d4554;box-sizing:border-box}
+@media(max-height:790px){#ks-styles{width:min(675px,96vw);padding:14px 20px}#ks-styles [data-id=filters]{margin:8px 0}#ks-styles .ks-actions{margin:8px 0}}
+@media(max-width:560px){#ks-styles .ks-intro{flex-wrap:wrap}#ks-styles{padding:14px}#ks-styles h2{font-size:19px}}

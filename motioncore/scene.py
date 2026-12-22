@@ -56,6 +56,7 @@ class Title:
     # Estilo novo declara os proprios ajustes aqui, com nome, em vez de
     # sequestrar um campo que quer dizer outra coisa.
     opcoes: dict | None = None
+    fusion: dict | None = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "Title":
@@ -73,6 +74,7 @@ class TitleRenderer:
                  playback_rate: float = 1.0, registry: FontRegistry | None = None):
         if title.style not in STYLES:
             raise KeyError(f"estilo ainda nao portado pro MotionCore: {title.style!r}")
+        self._rate = playback_rate
         self.title = title
         self.w, self.h, self.fps = width, height, fps
         self.registry = registry or FontRegistry()
@@ -103,6 +105,8 @@ class TitleRenderer:
         """
         if frame < 0 or frame >= self.duration_frames:
             return ("fora",)
+        if self.title.fusion or (self.title.opcoes or {}).get('klipeVolume'):
+            return None
         sig = getattr(self.module, "signature", None)
         if sig is None:
             return None
@@ -138,8 +142,59 @@ class TitleRenderer:
         clip_op = 1.0 if t.opacity is None else max(0.0, min(1.0, t.opacity))
         if clip_op < 1.0:
             canvas.saveLayerAlpha(None, int(round(clip_op * 255)))
-        self.module.draw(canvas, self._ctx(frame), self.registry, self.w, self.h,
-                         blocos=self._blocos)
+        target=canvas
+        shadow=min(1,max(0,float((t.fusion or {}).get('shadow') or 0)))
+        if shadow:
+            # Uma só sombra após acumular o movimento. Calcular o desfoque
+            # em 1/4 da resolução conserva os contornos da imagem original.
+            rw,rh=getattr(self,'proxy_size',(self.w,self.h))
+            layer=skia.Surface(rw,rh)
+            canvas=layer.getCanvas()
+            canvas.scale(rw/self.w,rh/self.h)
+            canvas.clear(0)
+        def render_layer():
+            if (t.fusion or {}).get('typeIn') in ('words','letters','rise','wave','stamp'):
+                from .fusion import lettering
+                lettering(canvas,t,frame*self._rate/self.fps,self.w,self.h)
+            elif (t.opcoes or {}).get('klipeVolume'):
+                from .klipe_volume import draw
+                draw(canvas, t, frame * self._rate / self.fps, self.w, self.h)
+            else:
+                self.module.draw(canvas, self._ctx(frame), self.registry, self.w, self.h,
+                                 blocos=self._blocos)
+        if t.fusion:
+            from .fusion import draw_fusion
+            shutter=min(1,max(0,float(t.fusion.get('shutter') or 0)))
+            if shutter and frame>0:
+                # Amostras pré-multiplicadas, acumuladas fora do fundo.
+                base=frame
+                depth=canvas.saveLayer(None,None)
+                try:
+                    for i in range(3):
+                        frame=max(0.,base-shutter*i/2)
+                        canvas.saveLayer(None,skia.Paint(Alphaf=1/3,BlendMode=skia.BlendMode.kPlus))
+                        draw_fusion(canvas,t.fusion,frame*self._rate/self.fps,self.w,self.h,render_layer)
+                        canvas.restore()
+                finally:
+                    canvas.restoreToCount(depth)
+            else:
+                draw_fusion(canvas,t.fusion,frame*self._rate/self.fps,self.w,self.h,render_layer)
+        else:
+            render_layer()
+        if shadow:
+            canvas=target
+            image=layer.makeImageSnapshot()
+            low=skia.Surface(max(1,self.w//4),max(1,self.h//4))
+            small=low.getCanvas()
+            small.clear(0)
+            small.drawImageRect(image,skia.Rect.MakeWH(low.width(),low.height()),skia.SamplingOptions(skia.FilterMode.kLinear))
+            blur=skia.ImageFilters.DropShadowOnly(0,3,3.5,3.5,skia.ColorSetARGB(round(220*shadow),0,0,0))
+            mask=skia.Surface(low.width(),low.height())
+            mask.getCanvas().clear(0)
+            bilinear=skia.SamplingOptions(skia.FilterMode.kLinear)
+            mask.getCanvas().drawImage(low.makeImageSnapshot(),0,0,bilinear,skia.Paint(ImageFilter=blur))
+            canvas.drawImageRect(mask.makeImageSnapshot(),skia.Rect.MakeWH(self.w,self.h),bilinear)
+            canvas.drawImageRect(image,skia.Rect.MakeWH(self.w,self.h),bilinear)
         if clip_op < 1.0:
             canvas.restore()
         canvas.restore()

@@ -1,5 +1,11 @@
 # Atualizar o Klipe
 
+## Mac
+
+Para esta versão, salve a edição e feche o Klipe. Rode **mac/Instalar Klipe.command** na instalação existente para atualizar o código e as dependências. O instalador mantém os projetos e descobre o FFmpeg e o FFprobe nesta máquina. Um caminho do Windows não funciona como configuração para o Mac.
+
+Em Configurações, mantenha a codificação em Automático. Use Verificar para conferir o par de programas. No Terminal, dentro da pasta do editor, rode \`.venv/bin/python tools/verificar_ffmpeg.py\` para testar leitura e gravação. Mantenha \`.klipe-runtime.json\` e \`klipe_settings.json\` locais. Evite editar o código para indicar um caminho.
+
 ## Botao dentro do editor
 
 Em **Configuracoes > Atualizacoes**, clique em **Verificar atualizacoes**.

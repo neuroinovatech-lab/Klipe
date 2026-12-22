@@ -86,7 +86,14 @@ def derivar(cfg, inicio, fim, ajustes=None):
         raise ValueError(f"Corte [{inicio}, {fim}] fora de 0–{dur}s ou menor que um quadro")
     ajustes = ajustes or {}
     novo = dict(cfg, videoDuration=round(fim-inicio, 6), width=1080, height=1920, aspectRatio="9:16", shortsClips=[])
-    for mascara in ("efeitoMascaras", "personMaskRange"):
+    vertical = ajustes.get("verticalDraft", False)
+    if vertical:
+        for key in ("efeitoMascaras", "personMaskRange", "personMaskSrc", "personMaskFeather",
+                    "keepRanges", "cutMarks", "brollTracks", "trackZOrders", "transitions",
+                    "videoPosX", "videoPosY", "videoRotation", "videoBaseScale", "videoOpacity"):
+            novo.pop(key, None)
+        novo.update(showProgressBar=False, captionX=0, captionY=0, captionStyle="words")
+    for mascara in (() if vertical else ("efeitoMascaras", "personMaskRange")):
         lista = cfg.get(mascara)
         if not lista:
             continue
@@ -109,17 +116,33 @@ def derivar(cfg, inicio, fim, ajustes=None):
     for faixa in FAIXAS:
         itens = ajustes.get(chaves.get(faixa))
         if itens is None:
-            itens = cfg.get(faixa) or []
+            herdar = not vertical or faixa in ("videoClips", "captions", "audioRegions")
+            itens = (cfg.get(faixa) or []) if herdar else []
         novo[faixa] = []
         for i, item in enumerate(itens, 1):
             a, b = intervalo(item, faixa, i, dur)
             trecho = recortar(item, faixa, a, b, inicio, fim)
             if trecho is not None:
+                if vertical and faixa == "videoClips":
+                    # A fonte já é reenquadrada pelo player ou por fonte_vertical.
+                    campos = ("id", "startSec", "endSec", "cameraLut", "lutMix", "cameraGrade",
+                              "lutLayers", "cameraGroup", "volume", "muted", "colorCorrection", "advancedGrade")
+                    trecho = {k: trecho[k] for k in campos if k in trecho}
+                elif vertical and faixa == "captions" and "_splitCaptions" not in ajustes:
+                    trecho = {k: trecho[k] for k in ("startSec", "endSec", "text", "words") if k in trecho}
+                    if item.get("words"):
+                        txt = " ".join(w.get("text") or w.get("word") or "" for w in trecho["words"]).strip()
+                        if not trecho["words"]:
+                            continue
+                        if txt:
+                            trecho["text"] = txt
                 novo[faixa].append(trecho)
     for campo in ("Style","Font","FontSize","Color","HighlightColor","Bg","MaxLines","Karaoke","X","Y"):
         valor = ajustes.get("_caption" + campo)
         if valor is not None:
             novo["caption" + campo] = valor
+    if vertical:
+        novo["showCaptions"] = bool(novo["captions"])
     return novo
 
 if __name__ == "__main__":

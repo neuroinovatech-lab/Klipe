@@ -62,11 +62,20 @@ jobs:
           grep -q '"marca": 1' "$KLIPE_HOME/public/projects/meu-projeto/edit_config.json"
           test -z "$(git -C "$KLIPE_HOME" status --porcelain --untracked-files=no)"
 
+      - name: Exportar e conferir vídeo mesmo com caminhos antigos do Windows
+        working-directory: ${{ runner.temp }}/Klipe
+        env:
+          KLIPE_FFMPEG: 'C:\ffmpeg\bin\ffmpeg.exe'
+          KLIPE_FFPROBE: 'C:\ffmpeg\bin\ffprobe.exe'
+        run: PATH="$(brew --prefix node@22)/bin:$PATH" .venv/bin/python tools/verificar_ffmpeg.py
+
       - name: Testes do Klipe no Mac
         working-directory: ${{ runner.temp }}/Klipe
         run: |
           .venv/bin/python -m unittest discover -s tests -p "test_*.py"
-          PATH="$(brew --prefix node@22)/bin:$PATH" node --test tests/*.test.cjs
+          export PYTHON="$PWD/.venv/bin/python"
+          export PATH="$PWD/.venv/bin:$(brew --prefix node@22)/bin:$PATH"
+          node --test tests/*.test.cjs *.test.js
 
       - name: Guardar os logs
         if: always()

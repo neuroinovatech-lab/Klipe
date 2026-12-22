@@ -21,6 +21,8 @@ do zero.
 """
 from __future__ import annotations
 
+from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+from .media_codec import h264 as _h264
 import math
 import subprocess
 import sys
@@ -34,7 +36,7 @@ from .cena import Cena, validar
 
 RAIZ = Path(__file__).resolve().parent.parent
 PROJ = RAIZ / "public" / "projects" / "eli-prancha"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 W, H, FPS = 1080, 1920, 30
 DUR = 69.7527
@@ -640,7 +642,7 @@ def _render(cena: Cena, saida: Path, t_ini: float, t_fim: float,
     #  NAO e detalhe: sem ele o moov fica no fim do arquivo e o
     # browser precisa baixar os 33 MB antes do primeiro frame — no Klipe isso
     # aparece como "preview falhou", nao como lentidao.
-    cmd += ["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "20",
+    cmd += [*_h264(20, "p5"),
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(saida)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 

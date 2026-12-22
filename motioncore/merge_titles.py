@@ -26,13 +26,17 @@ from pathlib import Path
 # Resolvido em tempo de execucao (env > Configuracoes > C:/ffmpeg > PATH):
 # cravar o caminho aqui fazia o render morrer em qualquer maquina que nao
 # fosse a de quem escreveu. Ver motioncore/ffbin.py.
-from .ffbin import ffmpeg as _ffmpeg
+from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 FFMPEG = _ffmpeg()
 
 
 def _frames(path: Path, ffmpeg: str) -> int | None:
     """Quantos frames tem o MOV — precisa ser exato pra fita não desalinhar."""
-    ffprobe = str(Path(ffmpeg).with_name(Path(ffmpeg).name.replace("ffmpeg", "ffprobe")))
+    ffprobe = _ffprobe()
+    if ffmpeg != FFMPEG:
+        sibling = Path(ffmpeg).with_name('ffprobe.exe' if Path(ffmpeg).suffix.lower()=='.exe' else 'ffprobe')
+        if sibling.is_file():
+            ffprobe = str(sibling)
     r = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0",
                         "-count_packets", "-show_entries", "stream=nb_read_packets",
                         "-of", "json", str(path)], capture_output=True, text=True)

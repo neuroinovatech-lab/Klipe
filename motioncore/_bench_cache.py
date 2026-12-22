@@ -13,12 +13,19 @@ _bench_cache.py — mede as duas suspeitas sobre o custo do composite.
 """
 from __future__ import annotations
 
+if __package__:
+    from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+else:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import subprocess
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 SRC = ROOT / "public" / "projects" / "mascaramento-autismo" / "video_cut.mp4"
 OVERLAY = ROOT / "output" / ".forge_cache" / "a8f7ee7aff75" / "titles.mov"
 IND = ROOT / "output" / ".forge_cache" / "titles_indiv"

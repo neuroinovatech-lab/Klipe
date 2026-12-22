@@ -19,6 +19,15 @@ outra peca, e este pedido nao chamou por ele.
 Saida: cor|alpha lado a lado (2160x1920), que e o que o Klipe consome como
 b-roll com `alpha: true`.
 """
+if __package__:
+    from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+    from .media_codec import h264 as _h264
+else:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+    from motioncore.media_codec import h264 as _h264
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +38,7 @@ import skia
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from motioncore.cena import Cena, validar  # noqa: E402
 
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 W, H, FPS = 1080, 1920, 30
 RAIZ = Path(__file__).resolve().parent.parent
 PROJ = RAIZ / "public" / "projects" / "reel-suporte"
@@ -246,7 +255,7 @@ def renderizar(nome, spec):
          "[c]format=yuv420p[cc];[a]alphaextract,format=yuv420p[aa];"
          "[cc][aa]hstack=inputs=2[v]",
          "-map", "[v]", "-an",
-         "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "19",
+         *_h264(19, "p5"),
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(saida)],
         stdin=subprocess.PIPE)
 

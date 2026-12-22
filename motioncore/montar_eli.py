@@ -20,6 +20,7 @@ Não corta nada — [[feedback_no_auto_cuts]]: só corta se ela pedir.
 """
 from __future__ import annotations
 
+from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import json
 import re
 import unicodedata
@@ -133,7 +134,7 @@ def dur_real(rel: str) -> float:
     """
     if rel not in _DUR_CACHE:
         import subprocess
-        r = subprocess.run(["C:/ffmpeg/bin/ffprobe.exe", "-v", "error",
+        r = subprocess.run([_ffprobe(), "-v", "error",
                             "-show_entries", "format=duration", "-of", "csv=p=0",
                             str(ROOT / "public" / rel)],
                            capture_output=True, text=True)

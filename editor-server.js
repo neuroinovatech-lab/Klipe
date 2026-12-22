@@ -26,17 +26,20 @@ const higgsfieldAPI = require("./higgsfield-api").createHiggsfieldAPI({
     custos.registrar({ tipo: "higgsfield", modelo, segundos, usd, projeto }),
 });
 const PUBLIC_DIR = path.join(__dirname, "public");
+const estudioAPI = require('./estudio-api')({ PUBLIC_DIR, pythonExe, ffbin });
+const baseAPI = require('./base-camera')({PUBLIC_DIR, pythonExe, studio:estudioAPI, gravarConfig, listBrolls});
 const ANALYZE_SCRIPT = path.join(__dirname, "analyze_styles.py");
 const PROJECTS_DIR = path.join(__dirname, "projects");
 // Cada projeto tem seu proprio job. Um unico global fazia o modal de qualquer
 // aba mostrar e abrir o ultimo render iniciado em OUTRO projeto.
 const FORGE_RENDERS = new Map();
+const forgeQueue=require('./forge-queue.cjs')();
 const updateAPI = require('./update-api').createUpdateAPI({
   root: __dirname,
-  busy: () => [...FORGE_RENDERS.values()].some(job => job.status === 'running')
+  busy: () => baseAPI.isBusy() || estudioAPI.isBusy() || forgeQueue.busy
     || global._shortsRender?.status === 'rendering' || global._davinciSend?.status === 'running',
 });
-const chaveForge = (slug) => slugSeguro(slug) || "_global";
+const chaveForge = (slug,reel='') => (slugSeguro(slug)||'_global')+':'+reel;
 
 // Normaliza o primeiro intervalo HTTP pedido por players de mídia. Chromium
 // alterna entre `bytes=inicio-`, `bytes=inicio-fim` e `bytes=-sufixo` ao
@@ -184,35 +187,24 @@ const FFMPEG_DIR = path.join(process.env.LOCALAPPDATA || require("os").homedir()
 // chamavam "ffmpeg"/"ffprobe" pelo nome cru, contando com o PATH. Quem instala
 // pelo botao de Configuracoes recebe o binario em %LOCALAPPDATA%\Klipe, que
 // NAO entra no PATH — entao o Klipe instalava o ffmpeg e continuava sem achar.
+const {resolveBinary} = require('./klipe-binaries.cjs');
 function ffbin(nome) {
-  const env = process.env[`KLIPE_${nome.toUpperCase()}`];
-  if (env && fs.existsSync(env)) return env;
-  const cfg = (lerAjustes()[`${nome}_path`] || "").trim();
-  if (cfg && fs.existsSync(cfg)) return cfg;
-  const irmao = (lerAjustes().ffmpeg_path || "").trim();
-  if (irmao) {
-    const cand = path.join(path.dirname(irmao), nome + path.extname(irmao));
-    if (fs.existsSync(cand)) return cand;
-  }
-  try {
-    const runtime = JSON.parse(fs.readFileSync(path.join(__dirname, '.klipe-runtime.json'), 'utf8').replace(/^\uFEFF/, ''));
-    if (runtime[nome] && fs.existsSync(runtime[nome])) return runtime[nome];
-  } catch {}
-  // Barra normal: com barra invertida simples o JS lia "C:" + form feed +
-  // "fmpeg" + backspace + "in", e esta pasta nunca era achada.
-  for (const dir of [FFMPEG_DIR, "C:/ffmpeg/bin"]) {
-    for (const ext of [".exe", ""]) {
-      const cand = path.join(dir, nome + ext);
-      if (fs.existsSync(cand)) return cand;
-    }
-  }
-  return nome;   // erro diagnosticavel, nao caminho inventado
+  return resolveBinary(nome);
 }
 
 function pythonExe() {
-  const escolhido = (lerAjustes().python_exe || "").trim() || process.env.PYTHON_EXE;
-  if (escolhido) return escolhido;
-
+  for (const value of [lerAjustes().python_exe,process.env.PYTHON_EXE]) {
+    if (typeof value !== 'string') continue;
+    const exe=value.trim();
+    if (!exe || (process.platform!=='win32' && /\.exe$/i.test(exe))) continue;
+    if (/^[\w.-]+$/.test(exe)) return exe;
+    try {
+      if (path.isAbsolute(exe) && fs.statSync(exe).isFile()) {
+        fs.accessSync(exe,fs.constants.X_OK);
+        return exe;
+      }
+    } catch {}
+  }
   const lar = process.env.USERPROFILE || process.env.HOME || "";
   const win = process.platform === "win32";
   // o .venv que o instalador cria na propria pasta (tools/install-windows.ps1,
@@ -481,10 +473,10 @@ function gravarConfig(data, alvo = CONFIG_PATH) {
   try {
     if (fs.existsSync(alvo)) {
       const dono = alvo === CONFIG_PATH ? "_ativo" : path.basename(path.dirname(alvo));
-      const backupDir = path.join(PUBLIC_DIR, ".config_backups", dono);
+      const backupDir = path.join(PUBLIC_DIR, ".config_backups", dono, path.basename(alvo).startsWith("reel-") ? path.basename(alvo,".json") : "");
       if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
       const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-      const backupPath = path.join(backupDir, `edit_config_${ts}.json`);
+      const backupPath = path.join(backupDir, 'edit_config_'+ts+'-'+String(Date.now()%1000).padStart(3,'0')+'-'+crypto.randomUUID().slice(0,8)+'.json');
       fs.copyFileSync(alvo, backupPath);
       // Rotaciona: mantem so os 20 mais recentes
       const backups = fs.readdirSync(backupDir)
@@ -498,7 +490,7 @@ function gravarConfig(data, alvo = CONFIG_PATH) {
     console.error("[Backup] WARN:", e.message);
   }
   fs.mkdirSync(path.dirname(alvo), { recursive: true });
-  fs.writeFileSync(alvo, JSON.stringify(data, null, 2), "utf-8");
+  require('./klipe-project-io.cjs').atomicSave(alvo,data);
 }
 
 // Remove /public/ or public/ prefix from paths so staticFile() doesn't throw
@@ -551,7 +543,7 @@ function listBrolls(activeVideoSrc) {
       const brollsSubDir = path.join(projDir, "brolls");
       if (fs.existsSync(brollsSubDir) && fs.statSync(brollsSubDir).isDirectory()) {
         for (const f of fs.readdirSync(brollsSubDir)) {
-          if (f.endsWith(".mp4")) {
+          if (/\.(?:mp4|m4v|mov|avi|webm|mkv|mxf|mts|m2ts)$/i.test(f)) {
             brolls.push(`projects/${proj}/brolls/${f}`);
           }
         }
@@ -638,6 +630,10 @@ function comRede(handler) {
 
 const server = http.createServer(comRede(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  if (url.pathname === '/api/klipe/runtime' && req.method === 'GET') {
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    return res.end(JSON.stringify({mediaResolver:2,platform:process.platform}));
+  }
   if (url.pathname === '/api/desktop/health') {
     const token = process.env.KLIPE_DESKTOP_TOKEN;
     const valid = req.method === 'GET' && token && req.headers['x-klipe-desktop'] === token;
@@ -652,7 +648,16 @@ const server = http.createServer(comRede(async (req, res) => {
   // sem precisar receber o slug uma por uma — e sem chance de esquecer uma,
   // que e como abas cruzadas comeriam o trabalho uma da outra.
   const _projeto = projetoDaReq(url, req);
-  const _configPath = caminhoConfig(_projeto);
+  const principal = caminhoConfig(_projeto);
+  const reel = req.headers['x-klipe-reel'] ?? (url.pathname==='/api/render-forge/file' ? url.searchParams.get('reel')||undefined : undefined);
+  let _configPath = principal;
+  if (reel !== undefined) {
+    if (!_projeto || principal === CONFIG_PATH || !/^[a-z0-9-]{1,64}$/.test(reel)) {
+      res.writeHead(400); res.end('Sequência inválida'); return;
+    }
+    _configPath = path.join(path.dirname(principal), 'reel-' + reel + '.json');
+    if (!fs.existsSync(_configPath)) { res.writeHead(404); res.end('Reel não encontrado'); return; }
+  }
   const readConfig = () => JSON.parse(fs.readFileSync(_configPath, "utf-8"));
   const writeConfig = (data) => gravarConfig(data, _configPath);
 
@@ -747,13 +752,118 @@ const server = http.createServer(comRede(async (req, res) => {
     return res.end("O Klipe roda sem login e por isso so aceita conexao local.");
   }
   req.user = auth.getRequestUser(req) || { username: "local", role: "admin" };
+  if(url.pathname==='/api/shorts/vertical'){
+    if(req.method!=='POST'||req.headers['x-klipe-vertical']!=='1'||!_projeto||principal===CONFIG_PATH||reel||
+       !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(_origem)||new URL(_origem).host!==req.headers.host){
+      res.writeHead(403);return res.end();
+    }
+    return require('./shorts-api').atender(req,res,url.pathname,principal,pythonExe);
+  }
+  if(url.pathname==='/api/entrega'){
+    if(req.method!=='POST'||req.headers['x-klipe-delivery']!=='1'||!_projeto||principal===CONFIG_PATH||reel||
+       !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(_origem)||new URL(_origem).host!==req.headers.host){
+      res.writeHead(403);return res.end();
+    }
+    if(url.searchParams.has('sourceMonitor')){
+
+      if(sourceMonitor52){res.writeHead(409);return res.end()}
+      const monitor=spawn(pythonExe(),['-B',path.join(__dirname,'klipe_uhd.py')],{cwd:__dirname,windowsHide:true,stdio:'ignore'});
+      sourceMonitor52=monitor;
+      monitor.on('error',()=>{sourceMonitor52=null;if(!res.headersSent){res.writeHead(503);res.end()}});
+      monitor.on('close',()=>{if(sourceMonitor52===monitor)sourceMonitor52=null});
+      monitor.once('spawn',()=>{res.writeHead(202);res.end()});
+      return;
+    }
+    if(url.searchParams.has('speech')){
+      const file=path.join(path.dirname(principal),'transcription.json');
+      const cfg=readConfig();
+      let segments=cfg.captions||[];
+      if(!segments.length&&fs.existsSync(file)&&fs.realpathSync(file)===path.join(fs.realpathSync(path.dirname(principal)),'transcription.json')){
+        try{
+          const raw=JSON.parse(fs.readFileSync(file,'utf8'));
+          segments=Array.isArray(raw)?raw:raw.segments;
+        }catch{}
+      }
+      const direction=require('./klipe-narrativa.cjs');
+      const rows=direction.speech(segments,cfg.videoDuration);
+      const revision=revisaoConfig(principal);
+      if(url.searchParams.has('narrative')){
+        res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
+        const args=[rows,_projeto,revision,cfg.videoDuration];
+        try{
+          const action=url.searchParams.get('narrative');
+          if(action==='context')return res.end(JSON.stringify(direction.context(...args)));
+          let stories;
+          if(action==='import'){
+            let bytes=0;const parts=[];
+            for await(const chunk of req){
+              bytes+=chunk.length;
+              if(bytes<=524288)parts.push(chunk);
+            }
+            if(bytes>524288)throw Error('Plano acima de 512 KB.');
+            const plan=JSON.parse(Buffer.concat(parts).toString('utf8').replace(/^\uFEFF/,''));
+            if(revision!==revisaoConfig(principal))throw Error('A edição mudou. Reabra as falas.');
+            stories=direction.check(plan,...args);
+          }else stories=direction.load(AJUSTES_DIR,...args);
+          if(action==='read')for(const story of stories){
+            const name='direcao-'+revision+'-'+Math.round(story.start*1000)+'-'+Math.round(story.end*1000)+'.mp4';
+            const movie=path.join(path.dirname(principal),'renders',name);
+            if(fs.existsSync(movie)&&fs.statSync(movie).isFile())story.preview='/projects/'+_projeto+'/renders/'+name;
+          }
+          return res.end(JSON.stringify({revision,stories}));
+        }catch(e){
+          res.statusCode=422;
+          return res.end(JSON.stringify({error:/^(Projeto,|Informe |Confira |A edição|Plano acima)/.test(e.message)?e.message:'Plano inválido. Confira o arquivo JSON.'}));
+        }
+      }
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({revision,rows}));
+    }
+    return require('./klipe-delivery.cjs').handle(req,res,_projeto,principal,pythonExe,revisaoConfig);
+  }
+  if(url.pathname==='/api/multicamera'){
+    if(req.method!=='POST'||req.headers['x-klipe-multi']!=='1'||!_projeto||principal===CONFIG_PATH||
+       !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(_origem)||new URL(_origem).host!==req.headers.host){
+      res.writeHead(403);return res.end();
+    }
+    return require('./klipe-multi.cjs').handle(req,res,PUBLIC_DIR,_projeto,readConfig,pythonExe,ffbin);
+  }
+  if(url.pathname==='/api/review/frames'){
+    if(req.method!=='POST'||req.headers['x-klipe-review']!=='1'||!_projeto||principal===CONFIG_PATH||
+       !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(_origem)||new URL(_origem).host!==req.headers.host){
+      res.writeHead(403);return res.end();
+    }
+    return require('./klipe-review.cjs').handle(req,res,AJUSTES_DIR,_configPath,revisaoConfig,readConfig);
+  }
+  if(url.pathname==='/api/color/luts'){
+    return require('./lut-api').handle(req,res,url,PUBLIC_DIR,principal===CONFIG_PATH ? null : _projeto);
+  }
+  if (url.pathname === '/api/preview/proxy'||url.pathname === '/api/preview/scrub'||url.pathname === '/api/preview/shots') {
+    if (req.method!=='POST'||req.headers['x-klipe-preview']!=='1'||!_projeto||principal===CONFIG_PATH||
+        !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(_origem)||new URL(_origem).host!==req.headers.host) {
+      res.writeHead(403);return res.end();
+    }
+    try {
+      const result=url.pathname==='/api/preview/proxy'
+        ?await require('./desktop-proxy.js').preview(PUBLIC_DIR,_projeto,readConfig().videoSrc,ffbin,
+          url.searchParams.get('size'),url.searchParams.has('create'))
+        :url.pathname==='/api/preview/shots'
+        ?require('./klipe-shots.cjs').detect(PUBLIC_DIR,_projeto,readConfig().videoSrc,ffbin)
+        :await require('./scrub-proxy.cjs').scrubProxy(PUBLIC_DIR,_projeto,
+        url.searchParams.get('source')||readConfig().videoSrc,ffbin,url.searchParams.has('create'));
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify(result));
+    } catch {
+      res.writeHead(422);return res.end();
+    }
+  }
   if (url.pathname === '/api/desktop/preview-proxy' && process.env.KLIPE_DESKTOP_TOKEN) {
     if (req.method !== 'POST' || req.headers['x-klipe-preview'] !== '1' || !_projeto) {
       res.writeHead(400); return res.end();
     }
     try {
       const data = await require('./desktop-proxy.js').preview(
-        PUBLIC_DIR, _projeto, readConfig().videoSrc, ffbin,
+        PUBLIC_DIR, _projeto, url.searchParams.get('source') || readConfig().videoSrc, ffbin,
         url.searchParams.get('size'), url.searchParams.has('create'));
       res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'});
       res.end(JSON.stringify(data));
@@ -768,9 +878,25 @@ const server = http.createServer(comRede(async (req, res) => {
     res.writeHead(409, {'Content-Type': 'application/json'});
     return res.end(JSON.stringify({error: 'Atualizacao em andamento. Aguarde antes de editar ou renderizar.'}));
   }
+  if (['/api/video-noise/frame','/api/video-noise/prepare'].includes(url.pathname)) {
+    await require('./video-noise').handle(req,res,url,PUBLIC_DIR,_projeto,readConfig,ffbin);
+    return;
+  }
+  if (await baseAPI(req, res, url, _projeto)) return;
+  if (await estudioAPI(req, res, url, _projeto)) return;
   if (await assistantAPI(req, res, url, _projeto)) return;
   if (await somAPI(req, res, url, _projeto)) return;
   if (await claudeAPI(req, res, url)) return;
+  if (url.pathname === '/api/estilos' || url.pathname.startsWith('/api/estilos/')) {
+    try {
+      global._estilosAPI ||= require('./estilos-api').api(ffbin, intervaloBytes);
+      await global._estilosAPI(req,res,url);
+    } catch {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    }
+    return;
+  }
   if (await autoEditAPI(req, res, url, _projeto)) return;
   if (await higgsfieldAPI(req, res, url, _projeto)) return;
 
@@ -887,7 +1013,7 @@ const server = http.createServer(comRede(async (req, res) => {
   // ─── CONFIGURACOES ──────────────────────────────────────────────────
   if (url.pathname === "/api/ajustes" && req.method === "GET") {
     res.writeHead(200, {"Content-Type":"application/json"});
-    return res.end(JSON.stringify(ajustesParaTela()));
+    return res.end(JSON.stringify({...ajustesParaTela(),platform:process.platform}));
   }
 
   if (url.pathname === "/api/ajustes" && req.method === "POST") {
@@ -909,7 +1035,7 @@ const server = http.createServer(comRede(async (req, res) => {
         }
         gravarAjustes(m);
         res.writeHead(200, {"Content-Type":"application/json"});
-        res.end(JSON.stringify(ajustesParaTela()));
+        res.end(JSON.stringify({...ajustesParaTela(),platform:process.platform}));
       } catch (e) {
         res.writeHead(400, {"Content-Type":"application/json"});
         res.end(JSON.stringify({ erro: e.message }));
@@ -927,7 +1053,7 @@ const server = http.createServer(comRede(async (req, res) => {
     try { fs.unlinkSync(AJUSTES_PATH); } catch {}
     try { fs.rmSync(DOCS_USER, { recursive: true, force: true }); } catch {}
     res.writeHead(200, {"Content-Type":"application/json"});
-    return res.end(JSON.stringify(ajustesParaTela()));
+    return res.end(JSON.stringify({...ajustesParaTela(),platform:process.platform}));
   }
 
   // ─── FFMPEG: onde esta, e instalar se nao houver ──────────────────────
@@ -939,8 +1065,7 @@ const server = http.createServer(comRede(async (req, res) => {
 
   if (url.pathname === "/api/ffmpeg/status" && req.method === "GET") {
     const p = spawn(pythonExe(), ["-c",
-      "import json,sys;sys.path.insert(0,r'" + __dirname.replace(/\\/g, "\\\\") + "');"
-      + "from motioncore.ffbin import diagnostico;print(json.dumps(diagnostico()))"]);
+      "import json;from motioncore.ffbin import diagnostico;print(json.dumps(diagnostico()))"], {cwd:__dirname});
     let saida = "", erro = "";
     p.stdout.on("data", d => saida += d);
     p.stderr.on("data", d => erro += d);
@@ -1007,10 +1132,16 @@ const server = http.createServer(comRede(async (req, res) => {
   // prova que o binario foi compilado com NVENC, nao que ha placa na maquina —
   // e o render inteiro falhando no fim e um jeito caro de descobrir isso.
   if (url.pathname === "/api/ajustes/testar-gpu" && req.method === "GET") {
-    const codec = { h264: "h264_nvenc", h265: "hevc_nvenc", av1: "av1_nvenc" }[lerAjustes().codec] || "h264_nvenc";
+    const mac=process.platform==='darwin', selected=lerAjustes().codec||'h264';
+    const codec=(mac ? {h264:'h264_videotoolbox',h265:'hevc_videotoolbox'} :
+      {h264:'h264_nvenc',h265:'hevc_nvenc',av1:'av1_nvenc'})[selected];
+    if (typeof codec!=='string') {
+      res.writeHead(200, {"Content-Type":"application/json"});
+      return res.end(JSON.stringify({ok:false,codec:selected,erro:'Selecione H.264 ou H.265 para testar a aceleração.'}));
+    }
     const p = spawn(ffbin("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-f", "lavfi",
                              "-i", "color=c=black:s=320x240:d=0.1",
-                             "-c:v", codec, "-f", "null", "-"]);
+                             "-c:v", codec, ...(mac ? ["-allow_sw","0"] : []), "-f", "null", "-"]);
     let erro = "";
     p.stderr.on("data", d => erro += d);
     p.on("error", (e) => {
@@ -1628,12 +1759,37 @@ const server = http.createServer(comRede(async (req, res) => {
   }
 
   // API: revisao leve para sincronizacao entre o navegador e editores externos.
+  if(url.pathname==='/api/fusion/glb'&&req.method==='POST'){
+    const fail=(code,error)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify({error}))};
+    if(!_projeto||principal===CONFIG_PATH||!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(_origem)||new URL(_origem).host!==req.headers.host||req.headers['content-type']!=='model/gltf-binary')return fail(403,'Importe pelo editor local.');
+    const limit=20*1024**2;
+    if(!(+req.headers['content-length']<=limit))return fail(413,'Limite de 20 MB.');
+    const chunks=[];let bytes=0;
+    for await(const b of req){bytes+=b.length;if(bytes>limit)return fail(413,'Limite de 20 MB.');chunks.push(b)}
+    const raw=Buffer.concat(chunks);
+    const child=spawn(pythonExe(),['-m','motioncore.modelos_glb'],{cwd:__dirname,windowsHide:true,timeout:25000,stdio:['pipe','ignore','ignore']});
+    child.stdin.on('error',()=>{});child.stdin.end(raw);
+    const ok=await new Promise(resolve=>{child.once('error',()=>resolve(false));child.once('close',code=>resolve(code===0))});
+    if(!ok)return fail(422,'Use GLB 2 estático, triangulado, uma malha, um material e texturas internas PNG ou JPEG.');
+    const model='local-'+require('node:crypto').createHash('sha256').update(raw).digest('hex');
+    const dir=path.join(PUBLIC_DIR,'modelos-glb','importados');
+    try{
+      fs.mkdirSync(dir,{recursive:true});
+      fs.writeFileSync(path.join(dir,model+'.glb'),raw,{flag:'wx'});
+    }catch(e){if(e.code!=='EEXIST')return fail(500,'Falha ao guardar o GLB local.')}
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({model}));return;
+  }
+
+
   if (url.pathname === "/api/config/version" && req.method === "GET") {
     res.writeHead(200, {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
     });
-    res.end(JSON.stringify({ revision: revisaoConfig(_configPath) }));
+    const revision = revisaoConfig(_configPath);
+    const batches = _projeto && _configPath !== CONFIG_PATH && revision
+      ? require('./klipe-live.cjs').read(_projeto,revision,Date.now(),reel) : [];
+    res.end(JSON.stringify({ revision, ...(batches.length ? {batches} : {}) }));
     return;
   }
 
@@ -1641,6 +1797,8 @@ const server = http.createServer(comRede(async (req, res) => {
   if (url.pathname === "/api/config" && req.method === "GET") {
     const config = readConfig();
     config._revision = revisaoConfig(_configPath);
+    if (!reel && _projeto && principal !== CONFIG_PATH)
+      config._reels = fs.readdirSync(path.dirname(principal)).filter(n=>/^reel-[a-z0-9-]{1,64}\.json$/.test(n)).map(n=>n.slice(5,-5));
     config._availableBrolls = listBrolls(config.videoSrc);
     config._availableMusic = listMusic();
     config._availableSfx = listSfx();
@@ -1671,25 +1829,14 @@ const server = http.createServer(comRede(async (req, res) => {
         }
         const data = JSON.parse(body);
         delete data._revision;
+        delete data._reels;
         delete data._availableBrolls;
         delete data._availableMusic;
         delete data._availableSfx;
         delete data._availableAmbient;
+        if((url.searchParams.has('project')||url.searchParams.has('projeto')||req.headers['x-projeto'])&&principal===CONFIG_PATH)
+          throw Error('Projeto indisponível. Reabra a montagem antes de salvar.');
         writeConfig(data);
-        // ?project=<slug> tambem persiste no projeto (so reload nao perde mudancas)
-        const slug = url.searchParams.get("project");
-        if (slug) {
-          const slugSafe = slug.replace(/[<>:"/\\|?*]/g, "_");
-          const projCfg = path.join(__dirname, "public", "projects", slugSafe, "edit_config.json");
-          if (fs.existsSync(path.dirname(projCfg))) {
-            try {
-              fs.writeFileSync(projCfg, JSON.stringify(data, null, 2), "utf-8");
-              console.log(`[Klipe] Config persisted to project: ${slugSafe}`);
-            } catch(e) {
-              console.error(`[Klipe] Failed to persist project config: ${e.message}`);
-            }
-          }
-        }
         res.writeHead(200, {"Content-Type": "application/json"});
         res.end(JSON.stringify({ok: true, revision: revisaoConfig(_configPath)}));
       } catch(e) {
@@ -1858,68 +2005,7 @@ const server = http.createServer(comRede(async (req, res) => {
     return;
   }
 
-  // API: POST import-broll — copy a video file into public/ as broll
-  if (url.pathname === "/api/import-broll" && req.method === "POST") {
-    let body = "";
-    req.on("data", c => body += c);
-    req.on("end", () => {
-      try {
-        const { sourcePath, targetName } = JSON.parse(body);
-        if (!sourcePath || !fs.existsSync(sourcePath)) {
-          res.writeHead(400); res.end(JSON.stringify({ error: "Arquivo não encontrado" })); return;
-        }
-        // Generate target filename
-        const existing = listBrolls();
-        let finalName = targetName;
-        if (!finalName) {
-          // Auto-name: broll_XX.mp4
-          const nums = existing.map(f => parseInt(f.match(/broll_(\d+)/)?.[1] || '0'));
-          const next = (Math.max(0, ...nums) + 1).toString().padStart(2, '0');
-          const ext = path.extname(sourcePath) || '.mp4';
-          finalName = `broll_${next}${ext}`;
-        }
-        const destPath = path.join(PUBLIC_DIR, finalName);
-        // Copy file
-        fs.copyFileSync(sourcePath, destPath);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        const cfg = readConfig();
-        res.end(JSON.stringify({ ok: true, filename: finalName, brolls: listBrolls(cfg.videoSrc) }));
-      } catch(e) {
-        res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
-      }
-    });
-    return;
-  }
-
-  // API: POST import-broll-batch — import multiple files at once
-  if (url.pathname === "/api/import-broll-batch" && req.method === "POST") {
-    let body = "";
-    req.on("data", c => body += c);
-    req.on("end", () => {
-      try {
-        const { files } = JSON.parse(body);
-        const imported = [];
-        const existing = listBrolls();
-        let nums = existing.map(f => parseInt(f.match(/broll_(\d+)/)?.[1] || '0'));
-        let nextNum = Math.max(0, ...nums) + 1;
-        for (const srcPath of files) {
-          if (!fs.existsSync(srcPath)) continue;
-          const ext = path.extname(srcPath) || '.mp4';
-          const finalName = `broll_${nextNum.toString().padStart(2, '0')}${ext}`;
-          fs.copyFileSync(srcPath, path.join(PUBLIC_DIR, finalName));
-          imported.push(finalName);
-          nextNum++;
-        }
-        res.writeHead(200, { "Content-Type": "application/json" });
-        const cfg = readConfig();
-        res.end(JSON.stringify({ ok: true, imported, brolls: listBrolls(cfg.videoSrc) }));
-      } catch(e) {
-        res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
-      }
-    });
-    return;
-  }
-
+  // Imports de mídia locais e em lote são atendidos em base-camera.js.
   // API: POST sync to Root.tsx
 
   // --- Extracted sync logic so render can reuse it ---
@@ -2207,7 +2293,7 @@ const server = http.createServer(comRede(async (req, res) => {
           outputFile
         ];
 
-        const child = spawn('ffmpeg', ffmpegArgs, { timeout: 600000 });
+        const child = spawn(ffbin('ffmpeg'), ffmpegArgs, { timeout: 600000 });
         let stderr = "";
         child.stderr.on("data", d => {
           stderr += d;
@@ -2713,6 +2799,7 @@ const server = http.createServer(comRede(async (req, res) => {
           // Step 1: Render overlay segments
           updateStep(1, "Renderizando overlay segments (ProRes 4444 alpha)...");
           const config = readConfig();
+          const overlayRevision=revisaoConfig(_configPath);
           const titles = config.titles || [];
           const fps = config.fps || 30;
 
@@ -2735,7 +2822,7 @@ const server = http.createServer(comRede(async (req, res) => {
             }
             segments.push(seg);
 
-            const overlayDir = path.join(__dirname, "output", "overlay_segments");
+            const overlayDir = path.join(__dirname, "output", "overlay_segments", overlayRevision);
             if (!fs.existsSync(overlayDir)) fs.mkdirSync(overlayDir, { recursive: true });
 
             // Render segments using TitlesOverlay composition
@@ -2779,7 +2866,7 @@ const server = http.createServer(comRede(async (req, res) => {
           // Call our own export-davinci endpoint internally
           const exportResult = await new Promise((_res2, _rej2) => {
             let data = "";
-            const req2 = require("http").request({ hostname: "localhost", port: PORT, path: "/api/export-davinci", method: "POST", headers: { "Content-Type": "application/json" } }, resp2 => {
+            const req2 = require("http").request({ hostname: "localhost", port: PORT, path: "/api/export-davinci", method: "POST", headers: { "Content-Type": "application/json", ...(_projeto?{'X-Projeto':_projeto}:{}), ...(reel?{'X-Klipe-Reel':reel}:{}),'X-Overlay-Revision':overlayRevision } }, resp2 => {
               resp2.on("data", c => data += c);
               resp2.on("end", () => { try { _res2(JSON.parse(data)); } catch(e) { _rej2(e); } });
             });
@@ -3127,173 +3214,6 @@ const server = http.createServer(comRede(async (req, res) => {
   }
 
 
-  if (url.pathname === "/api/projects/upload-video" && req.method === "POST") {
-    try {
-      const slug = (req.headers["x-project-slug"] || "").toString().trim();
-      const filenameHdr = (req.headers["x-filename"] || "video.mp4").toString().trim();
-      const ext = (filenameHdr.match(/\.(\w+)$/) || [, "mp4"])[1].toLowerCase();
-      if (!slug) {
-        res.writeHead(400); res.end(JSON.stringify({ error: "X-Project-Slug obrigatorio" })); return;
-      }
-      const safeSlug = slug.replace(/[^a-z0-9\-]/gi, "");
-      const projDir = path.join(PUBLIC_DIR, "projects", safeSlug);
-      if (!fs.existsSync(projDir)) fs.mkdirSync(projDir, { recursive: true });
-
-      const targetName = `video_preview.${ext}`;
-      const targetPath = path.join(projDir, targetName);
-      const writeStream = fs.createWriteStream(targetPath);
-      let totalBytes = 0;
-      req.on("data", chunk => { totalBytes += chunk.length; writeStream.write(chunk); });
-      req.on("end", () => {
-        writeStream.end(() => {
-          // Probe with ffprobe
-          const ffprobe = spawn(ffbin("ffprobe"), [
-            "-v", "error",
-            "-select_streams", "v:0",
-            "-show_entries", "stream=width,height,r_frame_rate,duration",
-            "-show_entries", "format=duration",
-            "-of", "json",
-            targetPath
-          ]);
-          let probeOut = ""; let probeErr = "";
-          ffprobe.stdout.on("data", d => probeOut += d);
-          ffprobe.stderr.on("data", d => probeErr += d);
-          ffprobe.on("close", code => {
-            let meta = { width: 1920, height: 1080, fps: 30, duration: 0 };
-            try {
-              const probe = JSON.parse(probeOut);
-              const stream = probe.streams && probe.streams[0];
-              if (stream) {
-                meta.width = stream.width || meta.width;
-                meta.height = stream.height || meta.height;
-                meta.duration = parseFloat(stream.duration || probe.format?.duration || 0);
-                if (stream.r_frame_rate) {
-                  const [n, d] = stream.r_frame_rate.split("/").map(Number);
-                  if (d) meta.fps = Math.round(n / d);
-                }
-              }
-            } catch(e) { /* fall back to defaults */ }
-
-            // Update edit_config.json in the project
-            const cfgPath = path.join(projDir, "edit_config.json");
-            let cfg = {};
-            if (fs.existsSync(cfgPath)) {
-              try { cfg = JSON.parse(fs.readFileSync(cfgPath, "utf-8")); } catch {}
-            }
-            cfg.videoSrc = `projects/${safeSlug}/${targetName}`;
-            cfg.videoDuration = meta.duration;
-            cfg.width = meta.width;
-            cfg.height = meta.height;
-            cfg.fps = meta.fps;
-            cfg.titles = cfg.titles || [];
-            cfg.brolls = cfg.brolls || [];
-            cfg.zooms = cfg.zooms || [];
-            cfg.captions = cfg.captions || [];
-            cfg.sfx = cfg.sfx || [];
-            cfg.musics = cfg.musics || [];
-            cfg.shorts = cfg.shorts || [];
-            cfg.motionforge_clips = cfg.motionforge_clips || [];
-            fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf-8");
-            // Also activate
-            writeConfig(cfg);
-
-            res.writeHead(200, {"Content-Type": "application/json"});
-            res.end(JSON.stringify({ ok: true, slug: safeSlug, videoSrc: cfg.videoSrc, ...meta, bytes: totalBytes }));
-          });
-        });
-      });
-      req.on("error", e => {
-        try { writeStream.destroy(); fs.unlinkSync(targetPath); } catch {}
-        res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
-      });
-    } catch(e) {
-      res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
-    }
-    return;
-  }
-
-  // Copy LOCAL video file (path on disk) to project — much faster than upload for big files
-  if (url.pathname === "/api/projects/import-local-video" && req.method === "POST") {
-    let body = "";
-    req.on("data", c => body += c);
-    req.on("end", () => {
-      try {
-        const opts = body ? JSON.parse(body) : {};
-        const slug = (opts.slug || "").trim().replace(/[^a-z0-9\-]/gi, "");
-        const localPath = (opts.path || "").trim();
-        if (!slug || !localPath) {
-          res.writeHead(400); res.end(JSON.stringify({ error: "slug e path obrigatorios" })); return;
-        }
-        if (!fs.existsSync(localPath)) {
-          res.writeHead(404); res.end(JSON.stringify({ error: `arquivo nao existe: ${localPath}` })); return;
-        }
-        const projDir = path.join(PUBLIC_DIR, "projects", slug);
-        if (!fs.existsSync(projDir)) fs.mkdirSync(projDir, { recursive: true });
-        const ext = (path.extname(localPath) || ".mp4").toLowerCase().replace(".", "");
-        const targetName = `video_preview.${ext}`;
-        const targetPath = path.join(projDir, targetName);
-        // Copy file (fast since it's same disk in most cases)
-        fs.copyFileSync(localPath, targetPath);
-
-        // Probe
-        const ffprobe = spawn(ffbin("ffprobe"), [
-          "-v", "error",
-          "-select_streams", "v:0",
-          "-show_entries", "stream=width,height,r_frame_rate,duration",
-          "-show_entries", "format=duration",
-          "-of", "json",
-          targetPath
-        ]);
-        let probeOut = "";
-        ffprobe.stdout.on("data", d => probeOut += d);
-        ffprobe.on("close", () => {
-          let meta = { width: 1920, height: 1080, fps: 30, duration: 0 };
-          try {
-            const probe = JSON.parse(probeOut);
-            const stream = probe.streams && probe.streams[0];
-            if (stream) {
-              meta.width = stream.width || meta.width;
-              meta.height = stream.height || meta.height;
-              meta.duration = parseFloat(stream.duration || probe.format?.duration || 0);
-              if (stream.r_frame_rate) {
-                const [n, d] = stream.r_frame_rate.split("/").map(Number);
-                if (d) meta.fps = Math.round(n / d);
-              }
-            }
-          } catch {}
-
-          const cfgPath = path.join(projDir, "edit_config.json");
-          let cfg = {};
-          if (fs.existsSync(cfgPath)) {
-            try { cfg = JSON.parse(fs.readFileSync(cfgPath, "utf-8")); } catch {}
-          }
-          cfg.videoSrc = `projects/${slug}/${targetName}`;
-          cfg.videoDuration = meta.duration;
-          cfg.width = meta.width;
-          cfg.height = meta.height;
-          cfg.fps = meta.fps;
-          cfg.titles = cfg.titles || [];
-          cfg.brolls = cfg.brolls || [];
-          cfg.zooms = cfg.zooms || [];
-          cfg.captions = cfg.captions || [];
-          cfg.sfx = cfg.sfx || [];
-          cfg.musics = cfg.musics || [];
-          cfg.shorts = cfg.shorts || [];
-          cfg.motionforge_clips = cfg.motionforge_clips || [];
-          fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf-8");
-          writeConfig(cfg);
-
-          res.writeHead(200, {"Content-Type": "application/json"});
-          res.end(JSON.stringify({ ok: true, slug, videoSrc: cfg.videoSrc, ...meta }));
-        });
-      } catch(e) {
-        res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
-      }
-    });
-    return;
-  }
-
-  // Create a NEW empty project — folder + minimal edit_config.json
   // POST { slug, videoSrc? } → cria public/projects/<slug>/edit_config.json
   if (url.pathname === "/api/projects/create" && req.method === "POST") {
     let body = "";
@@ -3344,7 +3264,7 @@ const server = http.createServer(comRede(async (req, res) => {
         fs.writeFileSync(path.join(projDir, "edit_config.json"), JSON.stringify(skeleton, null, 2), "utf-8");
 
         // Also activate (so on reload the editor picks it up)
-        writeConfig(skeleton);
+        if (!_projeto || _projeto===slug) writeConfig(skeleton);
 
         res.writeHead(200, {"Content-Type": "application/json"});
         res.end(JSON.stringify({ ok: true, slug, path: `projects/${slug}/` }));
@@ -3453,6 +3373,8 @@ const server = http.createServer(comRede(async (req, res) => {
           const elapsed = Math.round((Date.now() - global._importYoutube.startedAt) / 1000);
           global._importYoutube.elapsed = elapsed;
           if (code === 0) {
+            try { baseAPI.registerMain(global._importYoutube.slug); }
+            catch (e) { console.warn('[Base de imagem]',e.message); }
             global._importYoutube.status = "done";
             global._importYoutube.phase = "done";
             console.log(`[ImportYT] DONE em ${elapsed}s | slug=${global._importYoutube.slug}`);
@@ -3499,43 +3421,41 @@ const server = http.createServer(comRede(async (req, res) => {
       const config = readConfig();
       const fps = config.fps || 24;
       const totalDur = config.videoDuration || 0;
-      // Use original video (not preview) for DaVinci
-      const videoSrc = fs.existsSync(path.join(PUBLIC_DIR, "video.mp4")) ? "video.mp4" : (config.videoSrc || "video.mp4");
-      const videoAbsPath = path.resolve(PUBLIC_DIR, videoSrc).replace(/\\/g, "/");
-      const seqName = "MotionForge Export";
-
-      // Detect real fps: 23.976 uses 1001/24000, 29.97 uses 1001/30000, else integer
-      const is2397 = (fps === 24 || fps === 23.976);
-      const is2997 = (fps === 30 || fps === 29.97);
-      const timeBase = is2397 ? 24000 : is2997 ? 30000 : fps * 1000;
-      const frameDurNum = is2397 ? 1001 : is2997 ? 1001 : 1000;
-      const frameDur = `${frameDurNum}/${timeBase}s`;
-      // Time conversion: seconds to FCPXML rational time
-      // For 23.976fps: sec * 24000 / 1001 = frames, expressed as "frames*1001/24000s"
-      const toTime = (sec) => {
-        const frames = Math.round(sec * timeBase / frameDurNum);
-        return `${frames * frameDurNum}/${timeBase}s`;
-      };
-      const toFrameTime = toTime;
-
+      if(_projeto&&principal===CONFIG_PATH)throw Error('Projeto indisponível.');
+      const overlayRevision=revisaoConfig(_configPath);
+      if(req.headers['x-overlay-revision']&&req.headers['x-overlay-revision']!==overlayRevision)throw Error('A montagem mudou durante a preparação do XML.');
+      if(req.headers['x-config-revision']&&req.headers['x-config-revision']!==overlayRevision)throw Error('A montagem mudou. Atualize antes de gerar o XML.');
+      const videoSrc=config.videoSrc||'video.mp4';
+      const videoAbsPath=path.resolve(PUBLIC_DIR,videoSrc);
+      const seqName=config.projectName||'Klipe';
+      const fileUrl=f=>escXml(require('node:url').pathToFileURL(f).href.replace(/^file:\/\/\/(?!\/)/,'file://localhost/'));
+      const io=require('./klipe-project-io.cjs');
+      const [frameDurNum,timeBase]=io.rate(fps);
+      const frames=t=>Math.round(t*timeBase/frameDurNum);
+      const toTime=(end,start=0)=>((frames(end)-frames(start))*frameDurNum)+'/'+timeBase+'s';
+      const frameTime=n=>(n*frameDurNum)+'/'+timeBase+'s';
+      const mainOrigin=await io.origin(videoAbsPath,fps,ffbin('ffprobe'));
+      const origins=new Map();
+      const frameDur=frameDurNum+'/'+timeBase+'s';
+      const width=Number(config.width)||1920,height=Number(config.height)||1080;
+      const mainDuration=Math.max(totalDur,...(config.videoClips||[]).map(c=>(c.srcStart??c.startSec)+c.endSec-c.startSec));
       function escXml(str) {
         return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
       }
 
       // ── Build resources (assets) ──
-      const brolls = config.brolls || [];
+      const brolls=(config.brolls||[]).filter(b=>!b.alpha&&!b.surface&&!b.hidden);
       const musicTracks = config.musicTracks || [];
       const sfx = config.sfx || [];
       const titles = config.titles || [];
       const zooms = config.zooms || [];
 
       let resources = "";
-      const fmtName = is2397 ? "FFVideoFormat1080p2398" : is2997 ? "FFVideoFormat1080p2997" : `FFVideoFormat1080p${fps}`;
-      resources += `    <format id="r0" name="${fmtName}" frameDuration="${frameDur}" width="1920" height="1080"/>\n`;
+      resources += '    <format id="r0" frameDuration="'+frameDur+'" width="'+width+'" height="'+height+'"/>\n';
 
       // Main video asset
-      resources += `    <asset id="r1" name="${escXml(videoSrc)}" start="0s" duration="${toTime(totalDur)}" hasVideo="1" hasAudio="1" format="r0">\n`;
-      resources += `      <media-rep kind="original-media" src="file:///${videoAbsPath}"/>\n`;
+      resources += `    <asset id="r1" name="${escXml(path.basename(videoSrc))}" start="${frameTime(mainOrigin)}" duration="${toTime(mainDuration)}" hasVideo="1" hasAudio="1" format="r0">\n`;
+      resources += `      <media-rep kind="original-media" src="${fileUrl(videoAbsPath)}"/>\n`;
       resources += `    </asset>\n`;
 
       // B-roll assets
@@ -3545,9 +3465,10 @@ const server = http.createServer(comRede(async (req, res) => {
         const bPath = path.resolve(PUBLIC_DIR, b.src).replace(/\\/g, "/");
         if (!brollAssets[bPath]) {
           const id = `r${assetId++}`;
-          const bDur = (b.endSec || b.startSec + 5) - b.startSec;
-          resources += `    <asset id="${id}" name="${escXml(b.label || b.src)}" start="0s" duration="${toTime(bDur)}" hasVideo="1" hasAudio="0" format="r0">\n`;
-          resources += `      <media-rep kind="original-media" src="file:///${bPath}"/>\n`;
+          origins.set(id,await io.origin(bPath,fps,ffbin('ffprobe')));
+          const bDur = Math.max(...brolls.filter(x=>x.src===b.src).map(x=>Math.max(x.baseDurationSec||0,(x.srcStart||0)+(x.endSec-x.startSec)*(x.speed||1))));
+          resources += `    <asset id="${id}" name="${escXml(path.basename(bPath))}" start="${frameTime(origins.get(id))}" duration="${toTime(bDur)}" hasVideo="1" hasAudio="0" format="r0">\n`;
+          resources += `      <media-rep kind="original-media" src="${fileUrl(bPath)}"/>\n`;
           resources += `    </asset>\n`;
           brollAssets[bPath] = id;
         }
@@ -3558,19 +3479,19 @@ const server = http.createServer(comRede(async (req, res) => {
       const sfxAssets = {};
 
       // ── Build connected clips (all lanes go INSIDE the main asset-clip) ──
-      let connectedClips = "";
+      const connectedClips = [];
 
       // B-roll lane (video lane 1)
       for (const b of brolls) {
         const bPath = path.resolve(PUBLIC_DIR, b.src).replace(/\\/g, "/");
         const refId = brollAssets[bPath];
-        const dur = (b.endSec || b.startSec + 5) - b.startSec;
-        connectedClips += `              <asset-clip ref="${refId}" lane="1" offset="${toTime(b.startSec)}" name="${escXml(b.label || b.src)}" duration="${toTime(dur)}" start="0s" format="r0"/>\n`;
+        if((b.speed??1)!==1)throw Error('Confira a velocidade da imagem de apoio antes de exportar para XML.');
+        connectedClips.push({at:b.startSec,xml:`              <asset-clip ref="${refId}" lane="1" offset="@time" name="${escXml(b.label || b.src)}" duration="${toTime(b.endSec,b.startSec)}" start="${frameTime(origins.get(refId)+frames(b.srcStart||0))}" format="r0"/>\n`});
       }
 
       // Titles lane (video lane 2) — use overlay segments if available, otherwise gap markers
-      const overlayDir = path.join(__dirname, "output", "overlay_segments");
-      const overlayFiles = fs.existsSync(overlayDir) ? fs.readdirSync(overlayDir).filter(f => f.endsWith(".mov")).sort() : [];
+      const overlayDir = path.join(__dirname, "output", "overlay_segments", overlayRevision);
+      const overlayFiles = req.headers['x-overlay-revision']===overlayRevision && fs.existsSync(overlayDir) ? fs.readdirSync(overlayDir).filter(f => f.endsWith(".mov")).sort() : [];
 
       if (overlayFiles.length > 0) {
         // Group titles into segments (same logic as DaVinci Full render)
@@ -3597,7 +3518,7 @@ const server = http.createServer(comRede(async (req, res) => {
           const seg = titleSegments[oi];
           const dur = seg.end - seg.start;
           resources += `    <asset id="${id}" name="overlay_${String(oi).padStart(3, '0')}" start="0s" duration="${toTime(dur)}" hasVideo="1" hasAudio="0" format="r0">\n`;
-          resources += `      <media-rep kind="original-media" src="file:///${oPath}"/>\n`;
+          resources += `      <media-rep kind="original-media" src="${fileUrl(oPath)}"/>\n`;
           resources += `    </asset>\n`;
           overlayAssetIds.push({ id, seg });
         }
@@ -3605,36 +3526,26 @@ const server = http.createServer(comRede(async (req, res) => {
         // Add overlay clips on lane 2 (V3)
         for (const oa of overlayAssetIds) {
           const dur = oa.seg.end - oa.seg.start;
-          connectedClips += `              <asset-clip ref="${oa.id}" lane="2" offset="${toTime(oa.seg.start)}" name="Title Overlay" duration="${toTime(dur)}" start="0s" format="r0"/>\n`;
+          connectedClips.push({at:oa.seg.start,xml:`              <asset-clip ref="${oa.id}" lane="2" offset="@time" name="Title Overlay" duration="${toTime(dur)}" start="0s" format="r0"/>\n`});
         }
       } else {
-        // Fallback: gap markers for titles
-        for (const t of titles) {
-          const dur = (t.endSec || t.startSec + 5) - t.startSec;
-          const titleText = (t.text || "").replace(/\n/g, " / ");
-          const styleTag = (t.style || "title").toUpperCase();
-          connectedClips += `              <gap name="[${escXml(styleTag)}] ${escXml(titleText)}" lane="2" offset="${toTime(t.startSec)}" duration="${toTime(dur)}">\n`;
-          connectedClips += `                <note>${escXml(titleText)}</note>\n`;
-          connectedClips += `              </gap>\n`;
+        // O Resolve descarta o vídeo sob gaps conectados. Mantenha apenas referências de edição.
+        for(const t of titles){
+          const text=String(t.text||'').replace(/\s+/g,' ').trim();
+          connectedClips.push({at:t.startSec,marker:'['+String(t.style||'title').toUpperCase()+'] '+text});
         }
       }
-
-      // Zooms lane (video lane 3)
-      for (let zi = 0; zi < zooms.length; zi++) {
-        const z = zooms[zi];
-        const dur = (z.endSec || z.startSec + 3) - z.startSec;
-        const intensity = z.intensity || 1.3;
-        const scalePercent = Math.round(intensity * 100);
-        const dir = (z.direction || 'in').replace(/([A-Z])/g, ' $1').trim().toUpperCase();
-        connectedClips += `              <gap name="[ZOOM ${dir} ${scalePercent}%]" lane="3" offset="${toTime(z.startSec)}" duration="${toTime(dur)}">\n`;
-        connectedClips += `                <note>Zoom ${dir} ${scalePercent}% ${z.focusX != null ? 'x:' + z.focusX + ' y:' + z.focusY : 'center'}</note>\n`;
-        connectedClips += `              </gap>\n`;
+      for(const z of zooms){
+        const dir=String(z.direction||'in').toUpperCase();
+        connectedClips.push({at:z.startSec,marker:'Zoom '+dir+' '+Math.round((z.intensity||1.3)*100)+'%'});
       }
 
       // NOTA: Música e SFX foram REMOVIDOS do FCPXML porque DaVinci Resolve não importa
       // assets de áudio standalone via FCPXML 1.9 (retorna nil em ImportTimelineFromFile).
       // Solução: editar áudio no Klipe e exportar render direto, ou adicionar tracks
       // manualmente no DaVinci via Media Pool drag-and-drop.
+
+      const sequence=io.spine(config,toTime,escXml,connectedClips,mainOrigin*frameDurNum/timeBase,frameDur);
 
       // ── Assemble FCPXML ──
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -3647,9 +3558,7 @@ ${resources}  </resources>
       <project name="${escXml(seqName)}">
         <sequence format="r0" duration="${toTime(totalDur)}" tcStart="0s" tcFormat="NDF">
           <spine>
-            <asset-clip ref="r1" offset="0s" name="Main Video" duration="${toTime(totalDur)}" start="0s" format="r0" tcFormat="NDF">
-${connectedClips}            </asset-clip>
-          </spine>
+${sequence.xml}          </spine>
         </sequence>
       </project>
     </event>
@@ -3660,7 +3569,7 @@ ${connectedClips}            </asset-clip>
       const outputDir = path.join(__dirname, "output");
       if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-      const xmlFilename = `motionforge_davinci_${timestamp}.fcpxml`;
+      const xmlFilename = 'Klipe_'+timestamp+'_'+crypto.randomUUID().slice(0,8)+'.fcpxml';
       const xmlPath = path.join(outputDir, xmlFilename);
       fs.writeFileSync(xmlPath, xml, "utf-8");
 
@@ -3669,7 +3578,7 @@ ${connectedClips}            </asset-clip>
       res.end(JSON.stringify({
         ok: true,
         path: xmlPath.replace(/\\/g, "/"),
-        filename: xmlFilename,
+        filename: xmlFilename, warnings:sequence.warn,
         tracks: {
           V1: "Main video",
           V2: `${brolls.length} b-roll clips (lane 1)`,
@@ -4094,7 +4003,7 @@ ${connectedClips}            </asset-clip>
 
         console.log(`[ForgeRender] Spawning: ${condaPython} ${args.join(" ")}`);
 
-        const renderKey = chaveForge(_projeto);
+        const renderKey = chaveForge(_projeto,reel);
         const forgeJob = {
           status: "running",
           startedAt: Date.now(),
@@ -4105,7 +4014,9 @@ ${connectedClips}            </asset-clip>
           fileSize: null,
           error: null,
         };
-        FORGE_RENDERS.set(renderKey, forgeJob);
+        const dest=path.isAbsolute(outName)?outName:path.join(_projeto?path.join(path.dirname(_configPath),'renders'):path.join(__dirname,'output'),path.basename(outName));
+        if(!forgeQueue.add(forgeJob,renderKey,_configPath,dest,snapshot=>{
+        args[args.indexOf('--config')+1]=snapshot;
 
         const child = spawn(condaPython, args, {
           cwd: __dirname,
@@ -4136,6 +4047,7 @@ ${connectedClips}            </asset-clip>
           lines.forEach(captureLine);
         });
         child.on("close", code => {
+          if(forgeJob.status!=='running')return;
           if (stdoutBuf) captureLine(stdoutBuf);
           if (stderrBuf) captureLine(stderrBuf);
           const elapsed = Math.round((Date.now() - forgeJob.startedAt) / 1000);
@@ -4161,6 +4073,12 @@ ${connectedClips}            </asset-clip>
           }
         });
 
+        return child;
+        })){
+          res.writeHead(409,{'Content-Type':'application/json'});
+          res.end(JSON.stringify({error:'Esta sequência ou destino já está na fila.'}));return;
+        }
+        FORGE_RENDERS.set(renderKey,forgeJob);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
           ok: true,
@@ -4177,13 +4095,13 @@ ${connectedClips}            </asset-clip>
 
   // ── FORGE RENDER STATUS ──
   if (url.pathname === "/api/render-forge/status" && req.method === "GET") {
-    const f = FORGE_RENDERS.get(chaveForge(_projeto)) || { status: "idle" };
+    const f = FORGE_RENDERS.get(chaveForge(_projeto,reel)) || { status: "idle" };
     const elapsed = f.status !== "running" && Number.isFinite(f.elapsed)
       ? f.elapsed
       : (f.startedAt ? Math.round((Date.now() - f.startedAt) / 1000) : 0);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
-      status: f.status || "idle",
+      position:forgeQueue.position(f),status: f.status || "idle",
       outputName: f.outputName || null,
       elapsed: `${elapsed}s`,
       fileSize: f.fileSize ? `${(f.fileSize/1024/1024).toFixed(1)} MB` : null,
@@ -4196,7 +4114,7 @@ ${connectedClips}            </asset-clip>
   // Download sempre aponta para o ultimo render DESTE projeto. Isso tambem
   // funciona quando a pasta escolhida fica fora de public/ e nao tem URL.
   if (url.pathname === "/api/render-forge/file" && req.method === "GET") {
-    const f = FORGE_RENDERS.get(chaveForge(_projeto));
+    const f = FORGE_RENDERS.get(chaveForge(_projeto,reel));
     const alvo = f && f.outputPath ? path.resolve(f.outputPath) : null;
     if (!alvo || !fs.existsSync(alvo) || !fs.statSync(alvo).isFile()) {
       res.writeHead(404, { "Content-Type": "application/json" });
@@ -4339,7 +4257,7 @@ ${connectedClips}            </asset-clip>
       // (pasta escolhida pelo usuario no modal, fora das duas raizes)
       let doUltimoRender = null;
       try {
-        const f = FORGE_RENDERS.get(chaveForge(_projeto || slug));
+        const f = FORGE_RENDERS.get(chaveForge(_projeto || slug,reel));
         if (f && f.outputName && nome && path.basename(String(f.outputName)) === path.basename(nome)) {
           const abs = f.outputPath || (path.isAbsolute(f.outputName)
             ? f.outputName : path.resolve(raizPadrao, f.outputName));
@@ -4371,10 +4289,8 @@ ${connectedClips}            </asset-clip>
 
   // ── FORGE RENDER CANCEL ──
   if (url.pathname === "/api/render-forge/cancel" && req.method === "POST") {
-    const f = FORGE_RENDERS.get(chaveForge(_projeto));
-    if (f && f.childProcess && f.status === "running") {
-      try { f.childProcess.kill(); } catch (e) {}
-      f.status = "cancelled";
+    const f = FORGE_RENDERS.get(chaveForge(_projeto,reel));
+    if (forgeQueue.cancel(f)) {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true, message: "Cancelled" }));
     } else {
@@ -4566,7 +4482,14 @@ ${connectedClips}            </asset-clip>
 
   // Serve player HTML (o player do motor antigo embed)
 
-  // Serve player bundle JS
+  // Somente os três arquivos registrados. Não exponha node_modules.
+  if (url.pathname.startsWith('/vendor/')) {
+    const lib=require('./klipe-vendor.cjs').asset(url.pathname.slice(8));
+    if(lib){
+      res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-cache'});
+      return res.end(fs.readFileSync(lib));
+    }
+  }
 
   // Serve static files from public/ (videos, fonts, json, images)
   // WITH range request support for video seeking (required by o player do motor antigo)
@@ -4683,6 +4606,7 @@ process.on("unhandledRejection", (e) => {
   console.error("[Klipe] promessa rejeitada sem tratamento (o servidor continua):", e);
 });
 
+let sourceMonitor52=null;
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`\n  Klipe rodando em http://127.0.0.1:${PORT}  (sem login, so local)\n`);
 });

@@ -18,6 +18,9 @@
   "license": "UNLICENSED",
   "type": "commonjs",
   "dependencies": {
-    "better-sqlite3": "^12.11.1"
+    "better-sqlite3": "^12.11.1",
+    "gsap": "3.13.0",
+    "lottie-web": "5.13.0",
+    "three": "0.160.0"
   }
 }

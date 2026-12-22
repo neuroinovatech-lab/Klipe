@@ -55,6 +55,8 @@ DUAS COISAS QUE CUSTARAM DESENHO
 """
 from __future__ import annotations
 
+from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+from .media_codec import h264 as _h264
 import math
 import subprocess
 import sys
@@ -67,7 +69,7 @@ from .cena import Cena, validar
 
 RAIZ = Path(__file__).resolve().parent.parent
 PROJ = RAIZ / "public" / "projects" / "eli-prancha"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 W, H, FPS = 1080, 960, 30
 
@@ -461,7 +463,7 @@ def renderizar_overlay(nome: str, spec: dict) -> Path:
          "[c]format=yuv420p[cc];[a]alphaextract,format=yuv420p[aa];"
          "[cc][aa]hstack=inputs=2[v]",
          "-map", "[v]", "-an",
-         "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "19",
+         *_h264(19, "p5"),
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(saida)],
         stdin=subprocess.PIPE)
 
@@ -503,7 +505,7 @@ def renderizar(nome: str, spec: dict) -> Path:
     p = subprocess.Popen(
         [FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
          "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-         "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "19",
+         *_h264(19, "p5"),
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(saida)],
         stdin=subprocess.PIPE)
     surf = skia.Surface(W, H)

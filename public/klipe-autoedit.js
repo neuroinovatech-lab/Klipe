@@ -145,7 +145,8 @@
   // legendas comuns assentam o bloco em bottom:20%; a Duas Vozes tem a linha
   // de cima em 65,3% e a de baixo uns 84 px (em 1920) abaixo.
   const PE_FLEX=0.80,PE_DUAS_VOZES=0.697;
-  const IMPACTO={src:'sfx/transition_impacts/woven-impacto-grave.wav',dur:2.461};
+  const accents=[{src:'sfx/whooshes/woven-whoosh-rapido.wav',dur:.394},{src:'sfx/whooshes/woven-whoosh-grande.wav',dur:.789},{src:'sfx/foley/woven-camera-analogica.wav',dur:.859}];
+
   const dec1=n=>Number(n).toFixed(1).replace('.',',');
   function planoDoEstilo(ficha,{dur=0,altura=1920}={}){
     const m=(ficha&&ficha.medidas)||{},l=(ficha&&ficha.leitura)||null;
@@ -203,7 +204,7 @@
       if(n){
         p.sfx={tipo:'impacto',quantos:Math.max(1,Math.round(n*prop))};
         p.etapas.sfx=true;
-        p.copiado.push(n+' pancada(s) grave(s) nos destaques mais fortes: aqui, '+p.sfx.quantos+'.');
+        p.copiado.push(n+' pancada(s) grave(s) nos destaques mais fortes: aqui, '+p.sfx.quantos+' acentos de transição.');
       }
       if(s.musica)p.fora.push('Música baixa por baixo da fala: o AutoEdit não põe música (Áudio → Música).');
     }
@@ -645,26 +646,18 @@
       }
     }
 
-    if(et.sfx&&dests.length&&ref&&ref.sfx){
-      // a referencia usa pancada grave, so nos destaques mais fortes
-      for(const t of s.tracks)if(t.type==='sfx')t.clips=t.clips.filter(c=>!doAutoEdit(c));
-      const fortes=[...dests].sort((a,b)=>a.forca-b.forca).slice(0,ref.sfx.quantos);
-      for(const d of fortes){
-        const ini=r3(Math.max(0,d.a-0.05)),fim=r3(Math.min(dur,ini+IMPACTO.dur));
-        trilha(s,'sfx','SFX',ini,fim).clips.push({id:'ae-s'+Math.random().toString(36).slice(2,8),startSec:ini,endSec:fim,
-          src:IMPACTO.src,volume:0.45,srcStart:0,baseDurationSec:IMPACTO.dur});
-      }
-      if(fortes.length){mexeu=true;linhas.push(fortes.length+' pancada(s) grave(s) no(s) destaque(s) mais forte(s), como na referência.');}
-    }else if(et.sfx&&dests.length){
-      for(const t of s.tracks)if(t.type==='sfx')t.clips=t.clips.filter(c=>!doAutoEdit(c));
+    if(et.sfx&&dests.length){
       let n=0;
-      for(const d of dests){
-        const ini=r3(Math.max(0,d.a-0.08)),fim=r3(Math.min(dur,ini+WHOOSH.dur));
+      for(const t of s.tracks)if(t.type==='sfx')t.clips=t.clips.filter(c=>!doAutoEdit(c));
+      const cues=ref?.sfx?[...dests].sort((a,b)=>a.forca-b.forca).slice(0,ref.sfx.quantos):dests;
+      for(const d of cues){
+        const fx=accents[n%accents.length],ini=r3(Math.max(0,d.a-.08)),fim=r3(ini+fx.dur);
+        if(fim>dur||s.tracks.some(t=>t.type==='sfx'&&t.clips.some(c=>c.startSec<fim+2.5&&c.endSec>ini-2.5)))continue;
         trilha(s,'sfx','SFX',ini,fim).clips.push({id:'ae-s'+Math.random().toString(36).slice(2,8),startSec:ini,endSec:fim,
-          src:WHOOSH.src,volume:0.35,srcStart:0,baseDurationSec:WHOOSH.dur});
+          src:fx.src,volume:.22,fadeOut:.06,srcStart:0,baseDurationSec:fx.dur});
         n++;
       }
-      if(n){mexeu=true;linhas.push(n+' som(ns) de destaque.');}
+      if(n){mexeu=true;linhas.push(n+' sons de destaque.')}
     }
 
     if(et.audio){
@@ -729,5 +722,5 @@
     },200);
   })();
 
-  NLE.autoEditar={abrir};
+  NLE.autoEditar={abrir,transcricao,legendas,pontosRitmo,planoRitmo};
 })();

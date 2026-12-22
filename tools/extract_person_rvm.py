@@ -23,6 +23,9 @@ import os
 import sys
 import subprocess
 import tempfile
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from motioncore.ffbin import ffmpeg
 
 # Force UTF-8 on Windows
 try:
@@ -44,7 +47,7 @@ def run(cmd, **kwargs):
 
 def trim_with_ffmpeg(src, dst, start, end):
     cmd = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning",
+        ffmpeg(), "-y", "-hide_banner", "-loglevel", "warning",
         "-ss", str(start), "-to", str(end),
         "-i", src,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",

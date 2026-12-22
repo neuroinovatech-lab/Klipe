@@ -2188,6 +2188,9 @@ body.pagina-cut .tl-clip[data-cut] { opacity:.55; }
   z-index: 50;
   left: 0;
 }
+#ruler-wrap,#ke-scrub{touch-action:none}
+#timeline-playhead.playhead-line{pointer-events:auto;cursor:ew-resize;touch-action:none}
+#timeline-playhead::after{content:'';position:absolute;inset:0 -2px}
 .playhead-line::before {
   content: '';
   position: absolute;
@@ -3425,7 +3428,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
       </span>
     </span>
     <button class="tb-btn" onclick="NLE.projectManager.openNew()" title="Novo projeto" style="background:linear-gradient(135deg,#1B5E20,#43A047);border:none;color:#fff;font-weight:bold"><svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2.5"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2.5"/></svg>Novo</button>
-    <button class="tb-btn" onclick="NLE.projectManager.openSave()" title="Salvar projeto"><svg class="icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+    <button class="tb-btn" onclick="NLE.projectManager.openSave()" title="Salvar projeto como…"><svg class="icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
     <button class="tb-btn" onclick="NLE.abrirPasta('','project')" title="Abrir a pasta onde o projeto esta salvo"><svg class="icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="12 11 12 17"/><polyline points="9 14 12 17 15 14"/></svg></button>
     <button class="tb-btn" onclick="NLE.projectManager.openLoad()" title="Abrir projeto"><svg class="icon" viewBox="0 0 24 24"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button>
     <div style="position:relative;display:inline-block">
@@ -3438,7 +3441,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
       </div>
     </div>
     <style>.aspect-opt:hover { background:#2a2a4a !important }</style>
-    <button class="tb-btn accent" onclick="NLE.save()" title="Save (Ctrl+S)"><svg class="icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save</button>
+    <button class="tb-btn accent" onclick="NLE.save()" title="Salvar (Ctrl+S)"><svg class="icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Salvar</button>
   </div>
 
   <!-- Undo/Redo -->
@@ -3532,15 +3535,16 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <!-- Shorts Clips Sidebar (LEFT) -->
   <div class="shorts-sidebar-main" id="shorts-sidebar-main">
     <div class="ssm-header">
-      <h3>SHORTS</h3>
+      <h3>Shorts</h3>
       <span id="ssm-clips-count">0 clipes</span>
     </div>
     <div class="ssm-actions">
       <button onclick="NLE.shortsPanel.novoClipe()" id="ssm-novo-btn" title="Cria um clipe do zero, comecando onde o cursor esta">+ Novo clipe</button>
+      <button onclick="NLE.shortsPanel.porFala()" title="Buscar trechos da transcrição deste projeto">Por fala</button>
       <button onclick="NLE.shortsPanel.sugerir(this)" title="Procurar até dez trechos na transcrição salva">Sugerir cortes</button>
-      <button onclick="NLE.shortsPanel.selectAll()">Todos</button>
-      <button onclick="NLE.shortsPanel.selectNone()">Nenhum</button>
-      <button onclick="NLE.shortsPanel.exitClipMode()" id="ssm-back-btn" style="display:none;color:#e91e63;border-color:#e91e63">Voltar</button>
+      <button data-mark onclick="NLE.shortsPanel.selectAll()">Todos</button>
+      <button data-mark onclick="NLE.shortsPanel.selectNone()">Desmarcar</button>
+      <button onclick="KlipeShortPane.isOpen()?KlipeShortPane.leave():NLE.shortsPanel.exitClipMode()" id="ssm-back-btn" style="display:none;color:#e91e63;border-color:#e91e63">Voltar</button>
     </div>
     <div class="ssm-clips" id="ssm-clips-list"></div>
     <div class="ssm-render-status" id="ssm-render-status" style="display:none">
@@ -3599,7 +3603,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
       <button onclick="NLE.seekRelative(-5)" title="-5s (Shift+←)">-5s</button>
       <button onclick="NLE.seekRelative(-1)" title="-1s">-1s</button>
       <button onclick="NLE.preview.stepFrame(-1)" title="Frame anterior (←)">◀|</button>
-      <button id="btn-play" onclick="NLE.togglePlay()">&#9654; Play</button>
+      <button id="btn-play" onclick="NLE.togglePlay()">&#9654; Reproduzir</button>
       <button onclick="NLE.preview.stepFrame(1)" title="Próximo frame (→)">|▶</button>
       <button onclick="NLE.seekRelative(1)" title="+1s">+1s</button>
       <button onclick="NLE.seekRelative(5)" title="+5s (Shift+→)">+5s</button>
@@ -3616,8 +3620,8 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <!-- Vertical splitter -->
   <div class="v-splitter" id="v-splitter"></div>
   <div class="properties-panel" id="properties-panel">
-    <div class="props-header">Properties</div>
-    <div class="props-empty" id="props-empty">Select a clip to edit<br>
+    <div class="props-header">Inspetor</div>
+    <div class="props-empty" id="props-empty">Selecione um clipe na timeline
     </div>
     <div id="props-content" style="display:none"></div>
   </div>
@@ -3646,6 +3650,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <button class="tl-tb-btn" onclick="NLE.consolidateCuts()" title="Juntar Cortes — remove gaps entre clips (estilo CapCut)"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12h6l3-3 3 3h6"/><path d="M9 9l-6 3 6 3"/><path d="M15 9l6 3-6 3"/></svg></button>
 
   <div class="tl-tb-sep"></div>
+  <button type="button" id="btn-video-noise" class="tl-tb-btn" onclick="KlipeNoise.open()" title="Redução de ruído de vídeo · Comparar antes e depois" aria-label="Redução de ruído de vídeo"><svg class="icon" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M6 8h1M8 12h1M6 16h1M15 12l1.5 1.5L19 10"/></svg><span>Reduzir ruído</span></button>
   <span class="tl-tb-label">Overlay</span>
   <button class="tl-tb-btn" id="btn-progressbar" onclick="NLE.toggleProgressBar()" title="Barra progresso"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="10" width="20" height="4" rx="1"/><rect x="2" y="10" width="9" height="4" rx="1" fill="currentColor" stroke="none"/></svg></button>
   <button class="tl-tb-btn" id="btn-guides" onclick="NLE.toggleGuides()" title="Guides"><svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg></button>
@@ -3676,7 +3681,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <label>Zoom:</label>
   <input type="range" id="zoom-slider" min="0.5" max="200" value="15" step="0.5">
   <span class="zoom-val" id="zoom-val">15 px/s</span>
-  <button id="zoom-fit-btn" title="Fit timeline to view" style="margin-left:6px;padding:1px 7px;font-size:9px;background:#333;color:#aaa;border:1px solid #555;border-radius:3px;cursor:pointer">Fit</button>
+  <button id="zoom-fit-btn" title="Ajustar timeline à janela" style="margin-left:6px;padding:1px 7px;font-size:9px;background:#333;color:#aaa;border:1px solid #555;border-radius:3px;cursor:pointer">Ajustar</button>
   <span style="width:1px;height:13px;background:#444;margin:0 10px"></span>
   <label>Rolar:</label>
   <button id="pan-left" title="Rolar a timeline para a esquerda" style="padding:0 7px;font-size:10px;line-height:16px;background:#333;color:#aaa;border:1px solid #555;border-radius:3px;cursor:pointer">◀</button>
@@ -3685,15 +3690,15 @@ body:not(.theme-v2) #accent-picker { display: none; }
   <div style="flex:1"></div>
   <div class="pg-bar" id="pg-bar">
     <button class="pg-btn cut" id="pg-cut" onclick="NLE.irParaPagina('cut')" title="Pré-edição: vídeo em pedaços, com o vão de cada corte visível">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>Cut</button>
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>Corte</button>
     <button class="pg-btn on" id="pg-edit" onclick="NLE.irParaPagina('edit')" title="Edição: vídeo já cortado, com títulos, zooms e legendas">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Edit</button>
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Montagem</button>
   </div>
   <div style="flex:1"></div>
   <div id="cut-acoes" style="display:none;gap:5px;align-items:center;margin-right:8px">
     <button class="pg-btn" style="background:#7B241C;border-color:#C0392B;color:#fff" onclick="NLE.aplicarCortes()" title="Aplica os cortes e leva pro Edit">Aplicar cortes</button>
   </div>
-  <span id="status-msg" style="font-size:9px;color:var(--dim)">Ready</span>
+  <span id="status-msg" style="font-size:9px;color:var(--dim)">Pronto</span>
 </div>
 
 <!-- STATUS BAR -->
@@ -3704,19 +3709,19 @@ body:not(.theme-v2) #accent-picker { display: none; }
 
 <!-- CONTEXT MENU -->
 <div class="context-menu" id="context-menu">
-  <div class="cm-item" data-action="split">Split at Playhead<span class="shortcut">S</span></div>
-  <div class="cm-item" data-action="copy">Copy<span class="shortcut">Ctrl+C</span></div>
-  <div class="cm-item" data-action="paste">Paste at Playhead<span class="shortcut">Ctrl+V</span></div>
-  <div class="cm-item" data-action="duplicate">Duplicate<span class="shortcut">Ctrl+D</span></div>
-  <div class="cm-item" data-action="mute">Mute / Unmute<span class="shortcut">M</span></div>
-  <div class="cm-item" data-action="hide">Hide / Show<span class="shortcut">H</span></div>
-  <div class="cm-item" data-action="extract-audio">Extract Audio</div>
-  <div class="cm-item" data-action="replace-media">Replace Media…</div>
-  <div class="cm-item" data-action="delete">Delete<span class="shortcut">Del</span></div>
-  <div class="cm-item" data-action="ripple-delete">Ripple Delete<span class="shortcut">Shift+Del</span></div>
+  <div class="cm-item" data-action="split">Dividir no cursor<span class="shortcut">S</span></div>
+  <div class="cm-item" data-action="copy">Copiar<span class="shortcut">Ctrl+C</span></div>
+  <div class="cm-item" data-action="paste">Colar no cursor<span class="shortcut">Ctrl+V</span></div>
+  <div class="cm-item" data-action="duplicate">Duplicar<span class="shortcut">Ctrl+D</span></div>
+  <div class="cm-item" data-action="mute">Silenciar / Ativar som<span class="shortcut">M</span></div>
+  <div class="cm-item" data-action="hide">Ocultar / Mostrar<span class="shortcut">H</span></div>
+  <div class="cm-item" data-action="extract-audio">Extrair áudio</div>
+  <div class="cm-item" data-action="replace-media">Substituir mídia…</div>
+  <div class="cm-item" data-action="delete">Excluir<span class="shortcut">Del</span></div>
+  <div class="cm-item" data-action="ripple-delete">Excluir e fechar espaço<span class="shortcut">Shift+Del</span></div>
   <div class="cm-sep"></div>
-  <div class="cm-item" data-action="speed">Set Speed...</div>
-  <div class="cm-item" data-action="lock">Lock / Unlock</div>
+  <div class="cm-item" data-action="speed">Alterar velocidade…</div>
+  <div class="cm-item" data-action="lock">Bloquear / Desbloquear</div>
 </div>
 
 <!-- TOAST -->
@@ -3813,7 +3818,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
       </div>
       <div style="margin-bottom:14px;padding:10px 12px;border:1px solid #26414d;border-radius:8px;background:#0d2533">
         <div style="font-weight:600;color:#4FC3F7;font-size:13px">ForgeRender ⚡ + MotionCore</div>
-        <div style="font-size:11px;color:#90caf9;margin-top:2px">Motor próprio em Skia · NVENC na GPU · sem Chrome</div>
+        <div style="font-size:11px;color:#90caf9;margin-top:2px">Motor próprio em Skia · VideoToolbox, NVENC ou CPU · sem Chrome</div>
       </div>
 
       <div class="render-settings render-not-davinci">
@@ -3885,7 +3890,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
         </label>
       </div>
       <div style="margin-bottom:12px;padding:10px 14px;background:#1a2a1a;border:1px solid #2a4a2a;border-radius:8px">
-        <span style="font-size:12px;color:#4caf50" id="render-engine-hint">⚡ ForgeRender: ffmpeg externo + NVENC GPU. Reusa overlays alpha cached do motor de navegador.</span>
+        <span style="font-size:12px;color:#4caf50" id="render-engine-hint">⚡ ForgeRender: FFmpeg com aceleração automática. Reusa overlays alpha cached do motor de navegador.</span>
       </div>
       <div class="render-progress" id="render-progress" style="display:none">
         <div class="render-progress-bar">
@@ -4096,7 +4101,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
           <span>Onde encodar o vídeo</span>
           <select id="cfg-gpu">
             <option value="auto">Automático — usa a placa se ela responder</option>
-            <option value="sim">Sempre na placa (GPU / NVENC)</option>
+            <option value="sim">Preferir GPU (VideoToolbox / NVENC)</option>
             <option value="nao">Sempre no processador (CPU)</option>
           </select>
         </label>
@@ -4117,17 +4122,16 @@ body:not(.theme-v2) #accent-picker { display: none; }
         </label>
         <label class="cfg-campo">
           <span>Python <em>— vazio usa o padrão do sistema</em></span>
-          <input type="text" id="cfg-python_exe" placeholder="C:\…\python.exe" spellcheck="false">
+          <input type="text" id="cfg-python_exe" placeholder="Automático · Python da instalação" spellcheck="false">
         </label>
         <label class="cfg-campo">
           <span>ffmpeg <em>— vazio procura sozinho</em></span>
           <input type="text" id="cfg-ffmpeg_path" placeholder="deixe vazio para procurar automaticamente" spellcheck="false">
         </label>
         <p class="cfg-nota" style="margin-top:-8px">
-          O Klipe não renderiza nada sem ffmpeg. Se não houver na máquina, ele baixa e instala
-          na sua pasta de usuário — sem pedir senha de administrador.
+          O Klipe procura FFmpeg e FFprobe nesta máquina. No Mac, use o instalador do Klipe se algum estiver faltando.
           <button class="cfg-mini" onclick="NLE.ajustes.verificarFfmpeg()">Verificar</button>
-          <button class="cfg-mini" onclick="NLE.ajustes.instalarFfmpeg()">Instalar</button>
+          <button id="cfg-ff-install" class="cfg-mini" onclick="NLE.ajustes.instalarFfmpeg()">Instalar</button>
           <span id="cfg-ff-res"></span>
         </p>
       </div>
@@ -4598,7 +4602,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
 
 <div class="audio-overlay" id="audio-overlay">
   <div class="audio-panel">
-    <h2>Audio Processing</h2>
+    <h2>Processamento de áudio</h2>
     <div class="ap-desc">Normalize volume e remova ruído do áudio do vídeo usando ffmpeg. Processa o arquivo original e salva uma cópia.</div>
 
     <div class="ap-section">
@@ -4608,7 +4612,7 @@ body:not(.theme-v2) #accent-picker { display: none; }
         <span class="ap-val">EBU R128</span>
       </div>
       <div class="ap-row">
-        <label>Loudness Target</label>
+        <label>Volume alvo</label>
         <input type="range" id="ap-loudness" min="-24" max="-10" value="-16" step="1">
         <span class="ap-val" id="ap-loudness-val">-16 LUFS</span>
       </div>
@@ -4695,8 +4699,18 @@ body:not(.theme-v2) #accent-picker { display: none; }
   </div>
 </div>
 
-<script src="/klipe_player.js?v=20261214sync9"></script>
-<script src="/klipe-monitor.js?v=1"></script>
+<link rel="stylesheet" href="/klipe-lut-layers.css?v=1">
+<script src="/klipe-split.js?v=36"></script>
+<script src="/klipe-mix.js?v=36"></script>
+<script src="/klipe_player.js?v=66"></script>
+<script src="/klipe-lut-layers.js?v=44"></script>
+<link rel="stylesheet" href="/klipe-grade.css?v=3">
+<script src="/klipe-grade-ui.js?v=3"></script>
+<script src="/klipe-base.js?v=color3"></script>
+<script src="/klipe-estudio.js?v=color3"></script>
+<script src="/klipe-monitor.js?v=65"></script>
+<link rel="stylesheet" href="/klipe-noise.css">
+<script src="/klipe-noise.js"></script>
 <link rel="stylesheet" href="/klipe-video-transform.css">
 <script src="/klipe-video-transform.js"></script>
 <script src="/klipe-broll-tracks.js"></script>
@@ -4716,6 +4730,20 @@ const PROJETO = (location.pathname.match(/^\/p\/([a-zA-Z0-9._-]+)\/?$/) || [])[1
 // vez é o que torna isso confiável: são dezenas de pontos chamando a API, e
 // bastaria UM esquecer o slug para essa aba gravar por cima de outro projeto
 // — calada, porque o request funcionaria normalmente.
+// Links salvos de Shorts também entram pela aba da aula.
+const KLIPE_REEL = (()=>{
+  const url=new URL(location.href);
+  const reel=url.searchParams.get('reel');
+  if(PROJETO && /^short-[a-z0-9-]{1,58}$/.test(reel) && (window===parent || url.searchParams.get('painel')!=='short')){
+    url.searchParams.delete('reel');
+    url.searchParams.delete('painel');
+    url.searchParams.set('aba','shorts');
+    url.searchParams.set('short',reel.slice(6));
+    history.replaceState(history.state,'',url);
+    return null;
+  }
+  return reel;
+})();
 if (PROJETO) {
   const fetchOriginal = window.fetch.bind(window);
   window.fetch = (entrada, init = {}) => {
@@ -4725,6 +4753,7 @@ if (PROJETO) {
     if (!nossa) return fetchOriginal(entrada, init);
     const cab = new Headers(init.headers || (entrada instanceof Request ? entrada.headers : undefined));
     cab.set('X-Projeto', PROJETO);
+    if(KLIPE_REEL && new URL(alvo,location.href).pathname.startsWith('/api/')) cab.set('X-Klipe-Reel',KLIPE_REEL);
     return fetchOriginal(entrada, { ...init, headers: cab });
   };
   document.title = `${PROJETO} — Klipe`;
@@ -5004,10 +5033,27 @@ class KlipePlayerController {
 
   async iniciar(config) {
     try {
-      this.p = new KlipePlayer(this.canvas, config);
+      let previewSources={};
+      if(PROJETO&&!config.videoNoise)try{
+        const r=await fetch('/api/entrega',{method:'POST',headers:{'Content-Type':'application/json','X-Klipe-Delivery':'1'},body:'{"action":"preview"}',signal:AbortSignal.timeout(1500)});
+        if(r.ok)previewSources=await r.json();
+      }catch{}
+      this.p = new KlipePlayer(this.canvas, config, previewSources);
+      try { await window.KlipeNoise?.init(this.p); }
+      catch (error) { NLE.showToast('Prévia sem redução de ruído. '+error.message,true); }
       const monitor = window.KlipeMonitor?.attach(this.p);
       this.p.aoAtualizar = (t) => {
         if (!this.playing) return;
+        // O último quadro deve liberar a fila de alterações ao vivo.
+        // O fim do áudio AAC pode ultrapassar o fim da imagem.
+        const end = this.sm.getState().videoDuration;
+        if (!this.p.janelaShort && this.p.video?.ended && Number.isFinite(end) && end>0 && t>=end-.1) {
+          this.pause();
+          const fps=Number(this.sm.getState().fps)||30;
+          this.seekTo(Math.max(0,(Math.ceil(end*fps-1e-6)-1)/fps));
+          this._atEnd=true;
+          return;
+        }
         this.sm.dispatch('SET_PLAYHEAD', t);
         NLE.updateTimeDisplay();
         NLE.renderer.updatePlayheadPosition();
@@ -5023,6 +5069,14 @@ class KlipePlayerController {
       }
       this.ready = true;
       monitor?.ready();
+      if(PROJETO)this.p.prepareScrub(false);
+      if(new URLSearchParams(location.search).get('diagnostico')==='regua'){
+        const badge=document.createElement('output');
+        badge.style.cssText='position:fixed;bottom:30px;right:12px;padding:5px 9px;background:#181a20ed;color:#9ce3cb;font:12px monospace;z-index:9000;pointer-events:none';
+        document.body.append(badge);
+        badge.textContent='Régua · arraste para medir';
+        this.p.onScrubStats=a=>badge.textContent='Régua · '+a.changes+(a.changes===1?' mudança · ':' mudanças · ')+a.proxies+'/'+a.frames+' via proxy · '+a.ms+' ms';
+      }
       console.log('[NLE] KlipePlayer pronto (MotionCore, sem motor de navegador)');
       if (this._pendingSeek !== null) { this.seekTo(this._pendingSeek); this._pendingSeek = null; }
     } catch (e) {
@@ -5031,7 +5085,29 @@ class KlipePlayerController {
     }
   }
 
+  scrubTo(sec) {
+    const s=this.sm.getState();
+    if(!this.ready||!this.p.video)return this.seekTo(sec);
+    if(!this._dragSeek){
+      if(this.playing)this.pause();
+      this._dragSeek=true;
+    }
+    const t=Math.max(0,Math.min(s.videoDuration,sec));
+    this.sm.dispatch('SET_PLAYHEAD',t);
+    NLE.renderer.updatePlayheadPosition();
+    NLE.updateTimeDisplay();
+    this.p.scrub(t);
+  }
+
+  endScrub(){
+    if(!this._dragSeek)return;
+    this._dragSeek=false;
+    this.seekTo(this.sm.getState().playhead);
+  }
+
   seekTo(sec) {
+    this._atEnd=false;
+    this._dragSeek=false;
     const duration = this.sm.getState().videoDuration || 912;
     const clamped = Math.max(0, Math.min(sec, duration));
     if (!this.ready) {
@@ -5066,10 +5142,10 @@ class KlipePlayerController {
    */
   _marcarBotao() {
     const b = document.getElementById('btn-play');
-    if (b) b.innerHTML = this.playing ? '&#9646;&#9646; Pause' : '&#9654; Play';
+    if (b) b.innerHTML = this.playing ? '&#9646;&#9646; Pausar' : '&#9654; Reproduzir';
   }
 
-  play() { if (this.ready) { this.playing = true; this.p.play(); this._marcarBotao(); } }
+  play() { if (this.ready) { if(this._atEnd)this.seekTo(0); this.endScrub(); this.playing = true; this.p.play(); this._marcarBotao(); } }
   pause() { if (this.ready) { this.playing = false; this.p.pause(); this._marcarBotao(); } }
   togglePlay() { this.playing ? this.pause() : this.play(); }
   toggle() { this.togglePlay(); }
@@ -5100,7 +5176,9 @@ class KlipePlayerController {
       ]);
       const mudou = marca(this.p.cfg || {}) !== marca(msg.config);
       // A resolução da timeline continua em pixels do projeto, mesmo em proxy.
+      KlipeEstudio.sync(this,msg.config);
       this.p.cfg = {width:this.p.w, height:this.p.h, ...msg.config};
+      window.KlipeAudio?.sync(this.p);
       if (mudou) this.p.invalidarLegendas();
       // `aoAtualizar` grava o playhead no estado a cada frame. Esse estado
       // volta pelo barramento como updateConfig; buscar o mesmo playhead aqui
@@ -5478,21 +5556,45 @@ class UndoSystem {
     this.maxStates = maxStates;
     this.history = [];
     this.future = [];
+    // Análise imutável compartilhada pelos cortes da mesma mídia.
+    this.waves = new Map();
+  }
+  _pack(state) {
+    if (!Array.isArray(state.tracks)) return JSON.stringify(state);
+    const tracks = state.tracks.map(track => ({
+      ...track,
+      clips: track.clips.map(c => {
+        if (!c.src || !c.peaks) return c;
+        this.waves.set(c.src, c.peaks);
+        const { peaks, ...data } = c;
+        return data;
+      })
+    }));
+    return JSON.stringify({...state, tracks});
+  }
+  _unpack(json) {
+    const state = JSON.parse(json);
+    for (const track of state.tracks || []) {
+      for (const c of track.clips) {
+        if (c.src && this.waves.has(c.src)) c.peaks = this.waves.get(c.src);
+      }
+    }
+    return state;
   }
   pushState(state) {
-    this.history.push(JSON.stringify(state));
+    this.history.push(this._pack(state));
     if (this.history.length > this.maxStates) this.history.shift();
     this.future = [];
   }
   undo(currentState) {
     if (this.history.length === 0) return null;
-    this.future.push(JSON.stringify(currentState));
-    return JSON.parse(this.history.pop());
+    this.future.push(this._pack(currentState));
+    return this._unpack(this.history.pop());
   }
   redo(currentState) {
     if (this.future.length === 0) return null;
-    this.history.push(JSON.stringify(currentState));
-    return JSON.parse(this.future.pop());
+    this.history.push(this._pack(currentState));
+    return this._unpack(this.future.pop());
   }
   canUndo() { return this.history.length > 0; }
   canRedo() { return this.future.length > 0; }
@@ -5533,7 +5635,7 @@ class StateManager {
   // leva esses campos; os outros continuam guardando só as trilhas.
   pushUndo(globais) {
     const snap = {
-      tracks: JSON.parse(JSON.stringify(this.state.tracks)),
+      tracks: this.state.tracks,
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
       videoDuration: this.state.videoDuration,
@@ -5553,7 +5655,7 @@ class StateManager {
 
   applyUndo() {
     const snap = {
-      tracks: JSON.parse(JSON.stringify(this.state.tracks)),
+      tracks: this.state.tracks,
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
       videoDuration: this.state.videoDuration,
@@ -5573,7 +5675,7 @@ class StateManager {
 
   applyRedo() {
     const snap = {
-      tracks: JSON.parse(JSON.stringify(this.state.tracks)),
+      tracks: this.state.tracks,
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
       videoDuration: this.state.videoDuration,
@@ -5683,7 +5785,7 @@ class ShortsStateAdapter {
 
   pushUndo() {
     this.undoSystem.pushState({
-      tracks: JSON.parse(JSON.stringify(this.state.tracks)),
+      tracks: this.state.tracks,
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
     });
@@ -5691,7 +5793,7 @@ class ShortsStateAdapter {
 
   applyUndo() {
     const snap = {
-      tracks: JSON.parse(JSON.stringify(this.state.tracks)),
+      tracks: this.state.tracks,
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
     };
@@ -5706,7 +5808,7 @@ class ShortsStateAdapter {
 
   applyRedo() {
     const snap = {
-      tracks: JSON.parse(JSON.stringify(this.state.tracks)),
+      tracks: this.state.tracks,
       selection: [...this.state.selection],
       selectedTrackId: this.state.selectedTrackId,
     };
@@ -5918,7 +6020,9 @@ class TimelineRenderer {
     if (this._videoThumbPending.has(src)) return;
     this._videoThumbPending.add(src);
     const url = '/' + encodeURI(src).replace(/^\//, '');
-    const NUM_THUMBS = 20;
+    const edit = typeof NLE !== 'undefined' && this.sm === NLE.sm;
+    const times = edit ? window.KlipeEdit?.thumbTimes(this.sm.getState(),src,baseDurationSec) : null;
+    const NUM_THUMBS = times?.length || 20;
     const THUMB_W = 64, THUMB_H = 36;
     const v = document.createElement('video');
     v.crossOrigin = 'anonymous';
@@ -5945,7 +6049,7 @@ class TimelineRenderer {
     const captureNext = () => {
       if (finished) return;
       if (idx >= NUM_THUMBS) { finish(); return; }
-      const t = (idx / NUM_THUMBS) * baseDurationSec;
+      const t = times?.[idx] ?? (idx / NUM_THUMBS) * baseDurationSec;
       v.currentTime = Math.min(baseDurationSec - 0.05, t);
     };
     const onSeeked = () => {
@@ -5958,6 +6062,10 @@ class TimelineRenderer {
         thumbs.push({ time: v.currentTime, canvas: c });
       } catch (e) { /* tainted frame? ignore */ }
       idx++;
+      if (edit && (idx===1||idx%12===0)) {
+        this._videoThumbCache.set(src,thumbs);
+        this.renderTracks();
+      }
       if (idx < NUM_THUMBS) nextCapture = setTimeout(captureNext, 0);
       else finish();
     };
@@ -6125,7 +6233,7 @@ class TimelineRenderer {
       cut: '<svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>',
     };
     const groupNames = {
-      video: 'Video', broll: 'B-Rolls', title: 'Títulos', caption: 'Legendas',
+      video: 'Vídeo', broll: 'B-roll', title: 'Títulos', caption: 'Legendas',
       music: 'Música', sfx: 'SFX', zoom: 'Zooms',
       shape: 'Formas', cut: 'Cortes',
     };
@@ -6190,6 +6298,8 @@ class TimelineRenderer {
         const row = document.createElement('div');
         row.className = 'track-row' + (isSubTrack ? ' sub-track' : '');
         row.dataset.trackId = track.id;
+        row.dataset.kind=track.type;
+        row.dataset.code=({video:'V',broll:'B',music:'M',sfx:'A',title:'T',zoom:'Z',caption:'C',shape:'F'}[track.type]||'V')+(group.slice(0,gi+1).filter(rowTrack=>rowTrack.type===track.type).length);
 
         const header = document.createElement('div');
         header.className = 'track-header';
@@ -6223,6 +6333,7 @@ class TimelineRenderer {
           <button class="track-add-btn" data-track="${track.id}" title="Add clip at playhead">+</button>
         `;
 
+        if(this.sm===NLE.sm)window.KlipeEdit?.header(header,track);
         header.addEventListener('click', (e) => {
           if (e.target.closest('.track-ctrl-btn') || e.target.closest('.track-add-btn') || e.target.closest('.track-del-btn')) return;
           this.sm.dispatch('SELECT_TRACK', track.id);
@@ -6310,7 +6421,7 @@ class TimelineRenderer {
         addRow.className = 'track-add-sub-row';
         addRow.style.borderLeftColor = borderColors[type] || '#555';
         addRow.innerHTML = `<span class="add-sub-label">+ Adicionar ${groupNames[type]}</span>`;
-        addRow.addEventListener('click', () => NLE.addSubTrack(type));
+        addRow.addEventListener('click', () => NLE.addSubTrack(type==='audio'?'sfx':type));
         container.appendChild(addRow);
       }
     }
@@ -6359,8 +6470,9 @@ class TimelineRenderer {
       return;
     }
 
-    const clipTop = 4;
-    const clipHeight = h - 8;
+    const desk=this.sm===NLE.sm && document.body.classList.contains('ke-edit');
+    const clipTop = desk?2:4;
+    const clipHeight = h - clipTop*2;
 
     const clipSource = track.clips.map(c => ({ clip: c, sourceTrack: track }));
 
@@ -6389,8 +6501,12 @@ class TimelineRenderer {
       }
 
       // Clip body — V2: card escuro com tinta sutil da categoria (estilo mockup); V1: cor cheia
-      const rr = THEME_V2 ? 8 : 4;
-      if (THEME_V2) {
+      const rr = desk ? 3 : THEME_V2 ? 8 : 4;
+      if(desk){
+        color=KlipeEdit.color(sourceTrack,clip);
+        ctx.fillStyle=color;
+        ctx.beginPath();this.roundRect(ctx,x+0.5,clipTop,Math.max(.5,clipW-1),clipHeight,rr);ctx.fill();
+      }else if (THEME_V2) {
         // corpo do clipe: no escuro é um cartão escuro com tinta da categoria
         // por cima; no claro tem que ser cartão CLARO, senão a timeline segue
         // preta num editor que a pessoa pediu claro
@@ -6419,13 +6535,13 @@ class TimelineRenderer {
       }
 
       // Border (cores vêm de UI_THEME — trocadas pelo toggle do Theme V2)
-      ctx.strokeStyle = isSelected ? UI_THEME.selStroke : 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = desk ? (isSelected?'#ff7556':'#16181b') : isSelected ? UI_THEME.selStroke : 'rgba(255,255,255,0.08)';
       ctx.lineWidth = isSelected ? 2 : 1;
       ctx.beginPath();
       this.roundRect(ctx, x, clipTop, clipW, clipHeight, rr);
       ctx.stroke();
 
-      if (isSelected) {
+      if (isSelected && !desk) {
         ctx.shadowColor = UI_THEME.selGlow;
         ctx.shadowBlur = 6;
         ctx.strokeStyle = UI_THEME.selGlowStroke;
@@ -6495,7 +6611,7 @@ class TimelineRenderer {
       }
 
       // Labels
-      if (clipW > 20) {
+      if (!desk && clipW > 20) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(x + HANDLE_WIDTH + 1, clipTop, clipW - HANDLE_WIDTH * 2 - 2, clipHeight);
@@ -6548,7 +6664,7 @@ class TimelineRenderer {
         this._ensureVideoThumbs(clip.src, baseDur);
         const thumbs = this._videoThumbCache.get(clip.src);
         if (thumbs && thumbs.length > 0) {
-          const topH = Math.floor(clipHeight * 0.5) - 2;
+          const topH = Math.floor(clipHeight * 0.5) - (desk ? 0 : 2);
           const topY = clipTop + 1;
           ctx.save();
           ctx.beginPath();
@@ -6558,7 +6674,7 @@ class TimelineRenderer {
           const thumbDrawW = Math.max(24, topH * thumbAspect);
           const thumbCount = Math.max(1, Math.ceil(clipW / thumbDrawW));
           const clipDur = clip.endSec - clip.startSec;
-          const srcStart = clip.srcStart || 0;
+          const srcStart = desk ? KlipeEdit.sourceStart(clip,s) : clip.srcStart || 0;
           for (let ti = 0; ti < thumbCount; ti++) {
             const timeInClip = (ti / thumbCount) * clipDur;
             const timeInSrc = srcStart + timeInClip;
@@ -6581,15 +6697,16 @@ class TimelineRenderer {
       // Waveform peaks (SFX / música / video) — barras escalam com VOLUME + LARANJA quando clipping (>0dB)
       // Video: waveform fica na METADE INFERIOR (frames em cima, áudio embaixo — padrão NLE).
       // SFX/música: waveform ocupa o clip todo.
+      if(desk)KlipeEdit.label(ctx,sourceTrack,clip,x,clipTop,clipW,clipHeight,isSelected,this.getClipLabel(sourceTrack,clip));
       if ((sourceTrack.type === 'sfx' || sourceTrack.type === 'music' || sourceTrack.type === 'video') && clip.peaks && clip.peaks.length > 0 && clipW > 8) {
         const peaks = clip.peaks;
         const baseDur = clip.baseDurationSec || (clip.endSec - clip.startSec);
-        const srcStart = clip.srcStart || 0;
+        const srcStart = desk && sourceTrack.type==='video' ? KlipeEdit.sourceStart(clip,s) : clip.srcStart || 0;
         const clipDur = clip.endSec - clip.startSec;
         const wfPad = 2;
         const isVideoTrack = sourceTrack.type === 'video';
-        const wfTop = isVideoTrack ? clipTop + Math.floor(clipHeight * 0.5) : clipTop + wfPad;
-        const wfH = isVideoTrack ? Math.floor(clipHeight * 0.5) - wfPad : clipHeight - wfPad * 2;
+        const wfTop = desk ? clipTop+(isVideoTrack?Math.floor(clipHeight*.5)+17:19) : isVideoTrack ? clipTop + Math.floor(clipHeight * 0.5) : clipTop + wfPad;
+        const wfH = desk ? clipHeight+clipTop-wfTop-2 : isVideoTrack ? Math.floor(clipHeight * 0.5) - wfPad : clipHeight - wfPad * 2;
         const midY = wfTop + wfH / 2;
         const wfX0 = x + 2;
         const wfW = Math.max(1, clipW - 4);
@@ -6600,7 +6717,7 @@ class TimelineRenderer {
         this.roundRect(ctx, x, clipTop, clipW, clipHeight, 4);
         ctx.clip();
         const barWidth = 1;
-        const gap = 1;
+        const gap = desk ? 0 : 1;
         const stride = barWidth + gap;
         const barCount = Math.max(6, Math.floor(wfW / stride));
         const loopMarkers = [];
@@ -6630,9 +6747,9 @@ class TimelineRenderer {
           const botH = Math.min(halfH, botAmpRaw * halfH * 0.98);
           const bx = wfX0 + bi * stride;
           // Cor: laranja quente (#FF6B00) se clipping, branco senão
-          ctx.fillStyle = topClips ? '#FF6B00' : 'rgba(255,255,255,0.85)';
+          ctx.fillStyle = topClips ? '#FF8627' : desk ? '#a6f0c9' : 'rgba(255,255,255,0.85)';
           ctx.fillRect(bx, midY - topH, barWidth, topH);
-          ctx.fillStyle = botClips ? '#FF6B00' : 'rgba(255,255,255,0.85)';
+          ctx.fillStyle = botClips ? '#FF8627' : desk ? '#a6f0c9' : 'rgba(255,255,255,0.85)';
           ctx.fillRect(bx, midY, barWidth, botH);
         }
         // Linha central sutil
@@ -6833,6 +6950,7 @@ class TimelineRenderer {
 
   updatePlayheadPosition() {
     const s = this.sm.getState();
+    if(this.sm===NLE.sm)window.KlipeEdit?.clock(s);
     const phX = this.secToX(s.playhead);
     const ph = document.getElementById(this.cfg.timelinePlayheadId);
     if (ph) ph.style.left = (phX + 220) + 'px';
@@ -6930,7 +7048,30 @@ class InteractionHandler {
     document.addEventListener('mousemove', (e) => this.onMouseMove(e));
     document.addEventListener('mouseup', (e) => this.onMouseUp(e));
 
-    rulerWrap.addEventListener('mousedown', (e) => this.onRulerMouseDown(e));
+    if(this.cfg.rulerWrapId==='ruler-wrap'){
+      // Um só dono do gesto. O mesmo caminho serve à régua e à linha sobre as faixas.
+      const start=e=>{
+        if(e.button!==0||!e.isPrimary||this.dragging||this.middleDragging)return;
+        if(e.currentTarget===timelineScroll&&e.target.id!==this.cfg.timelinePlayheadId)return;
+        e.preventDefault();
+        rulerWrap.setPointerCapture(e.pointerId);
+        this._rulerPointer=e.pointerId;
+        this.seekFromRulerEvent(e);
+      };
+      rulerWrap.addEventListener('pointerdown',start);
+      timelineScroll.addEventListener('pointerdown',start);
+      rulerWrap.addEventListener('pointermove',e=>{
+        if(this._rulerPointer===e.pointerId)this.seekFromRulerEvent(e);
+      });
+      const finish=e=>{
+        if(this._rulerPointer==null||e.pointerId!=null&&this._rulerPointer!==e.pointerId)return;
+        if(e.type==='pointerup')this.seekFromRulerEvent(e);
+        this._rulerPointer=null;
+        NLE.preview.endScrub();
+      };
+      for(const event of ['pointerup','pointercancel','lostpointercapture'])rulerWrap.addEventListener(event,finish);
+      window.addEventListener('blur',finish);
+    }else rulerWrap.addEventListener('mousedown',e=>this.onRulerMouseDown(e));
 
     timelineScroll.addEventListener('contextmenu', (e) => this.onContextMenu(e));
     document.addEventListener('click', () => this.hideContextMenu());
@@ -7420,6 +7561,10 @@ class InteractionHandler {
     const rect = wrap.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const sec = this.renderer.xToSec(x);
+    if(this.cfg.rulerWrapId==='ruler-wrap'&&!NLE.shortsPanel?._clipMode){
+      NLE.preview.scrubTo(sec);
+      return;
+    }
     this.sm.dispatch('SET_PLAYHEAD', sec);
     this.cfg.onSyncVideoToPlayhead();
     this.renderer.renderAll();
@@ -7566,6 +7711,8 @@ class PropertiesPanel {
     const emptyEl = document.getElementById(this.cfg.emptyId);
     const contentEl = document.getElementById(this.cfg.contentId);
 
+    if(NLE.preview?.p?.inspectMask){ NLE.preview.p.inspectMask=false; NLE.preview.p.desenhar(); }
+    KlipeLutUI.restore(NLE.preview?.p);
     if (s.selection.length === 0) {
       emptyEl.style.display = 'block';
       contentEl.style.display = 'none';
@@ -7581,6 +7728,8 @@ class PropertiesPanel {
 
     const { track, clip } = found;
     const type = track.type;
+    if(this.sm===NLE.sm && window.KlipeEdit?.transitionInspector(contentEl,track,clip))return;
+
     let html = '';
 
     // ── Speed panel helper (for broll/sfx/music — flat props layout) ──
@@ -7722,13 +7871,13 @@ class PropertiesPanel {
 
     // ── TIMING (all types) ──
     html += `<div class="props-section">
-      <div class="props-section-title">TIMING</div>
+      <div class="props-section-title">Intervalo</div>
       <div class="prop-row">
-        <div class="prop-field"><label>Start (s)</label><input type="number" step="0.1" value="${clip.startSec}" data-prop="startSec"></div>
-        <div class="prop-field"><label>End (s)</label><input type="number" step="0.1" value="${clip.endSec}" data-prop="endSec"></div>
+        <div class="prop-field"><label>Início (s)</label><input type="number" step="0.1" value="${Number(clip.startSec).toFixed(3)}" data-prop="startSec"></div>
+        <div class="prop-field"><label>Fim (s)</label><input type="number" step="0.1" value="${Number(clip.endSec).toFixed(3)}" data-prop="endSec"></div>
       </div>
       <div class="prop-field"><label>Duração: ${(clip.endSec - clip.startSec).toFixed(1)}s</label></div>
-      <div style="font-size:9px;color:#888;margin-top:-4px">Start move o clipe inteiro · End muda a duração</div>
+      <div style="font-size:9px;color:#888;margin-top:-4px">Início move o clipe · Fim ajusta a duração</div>
     </div>`;
 
     // ════════════════════════════════════════
@@ -8153,6 +8302,11 @@ class PropertiesPanel {
       }
       html += `<div class="prop-field"><label>Label</label><input value="${clip.label || ''}" data-prop="label"></div>`;
       html += `<div class="prop-field"><label><input type="checkbox" data-prop="foreground" ${clip.foreground ? 'checked' : ''}> Acima dos t\u00edtulos</label></div>`;
+      if (clip.alpha && clip.foreground) {
+        const linked=clip.useSourceColor ?? /^(bgremove-|frente-)/.test(clip.id||'');
+        html += '<div class="prop-field"><label><input type="checkbox" data-prop="useSourceColor" '+(linked?'checked':'')+'> Usar cor do vídeo na máscara</label></div>';
+        if(linked && !KlipeBrollAnim.useSourceColor(clip))html+='<div class="prop-hint">Alinhe o recorte ao quadro, sem escala ou animação, para usar a cor do vídeo.</div>';
+      }
       if (isElasticMotion) {
         html += `<div class="prop-hint" style="font-size:9px;color:#8bc8a0;margin:-2px 0 8px">
           Motion B-roll: puxe qualquer borda na timeline para ajustar a duração.</div>`;
@@ -8341,15 +8495,13 @@ class PropertiesPanel {
         <div class="cc-field-label">${label}</div><div class="cc-slider-row">
         <input type="range" min="0" max="${max}" step="${step}" value="${Number(clip[key]??def)}" data-prop="${key}">
         <input type="number" min="0" max="${max}" step="${step}" class="num-input" value="${Number(clip[key]??def)}" data-prop="${key}"></div></div>`;
-      const cameraHtml=cameraProfiles.length ? `<div class="cc-section">
-        <div class="cc-section-header"><span class="title">Cor deste clipe</span></div>
-        <div class="prop-field"><label>Perfil de câmera</label><select data-prop="cameraLut">${profileOptions('cameraLut')}</select></div>
-        ${clipColor('Intensidade (%)','lutMix',100,1,100)}
-        <details ${clip.lutFrom || clip.blackFadeSec ? 'open':''}><summary style="cursor:pointer;margin:6px 0">Transições de cor</summary>
+      const cameraHtml=`<div class="cc-section">
+        <div class="kl-stack" data-lut-host></div>
+        <details ${clip.lutFrom || clip.blackFadeSec ? 'open':''}><summary style="cursor:pointer;margin:6px 0">Transições de cor</summary><p style="font-size:10px;color:var(--med)">O perfil inicial faz a transição para a primeira camada.</p>
           <div class="prop-field"><label>Perfil inicial</label><select data-prop="lutFrom">${profileOptions('lutFrom')}</select></div>
           ${clipColor('Duração da transição (s)','lutFadeSec',Math.max(.01,clip.endSec-clip.startSec),.001,0)}
           ${clipColor('Saída para preto (s)','blackFadeSec',Math.max(.01,clip.endSec-clip.startSec),.001,0)}
-        </details></div><div class="cc-section-header"><span class="title">Ajustes do vídeo inteiro</span></div>` : '';
+        </details></div><div class="cc-section-header"><span class="title">Ajustes do vídeo inteiro</span></div>`;
 
       const ajusteHtml = `
         <div class="cc-tabs-sub">
@@ -8364,6 +8516,10 @@ class PropertiesPanel {
           <!-- ─── BÁSICO ─── -->
           <div class="cc-panel-sub active" data-ccsubpanel2="basico">
 
+            <div class="cc-section">
+              <div class="cc-section-header"><span class="title">Redução de ruído de vídeo</span></div>
+              <button type="button" class="cc-select" style="width:100%;padding:8px;cursor:pointer" onclick="KlipeNoise.open()">Comparar antes e depois</button>
+            </div>
             ${cameraHtml}
             <!-- LUT -->
             <div class="cc-section">
@@ -8419,34 +8575,10 @@ class PropertiesPanel {
             </div>
           </div>
 
-          <!-- ─── HSL (placeholder) ─── -->
-          <div class="cc-panel-sub" data-ccsubpanel2="hsl">
-            <div class="cc-placeholder">
-              <span class="icon"></span>
-              HSL por cor — em breve (Fase 3)<br>
-              <span style="font-size:9px;color:var(--dim)">Requer shader WebGL customizado</span>
-            </div>
-          </div>
-
-          <!-- ─── CURVAS (placeholder) ─── -->
-          <div class="cc-panel-sub" data-ccsubpanel2="curvas">
-            <div class="cc-placeholder">
-              <span class="icon"></span>
-              Curvas RGB/Luma — em breve (Fase 2)<br>
-              <span style="font-size:9px;color:var(--dim)">SVG feComponentTransfer</span>
-            </div>
-          </div>
-
-          <!-- ─── RODA DE CORES (placeholder) ─── -->
-          <div class="cc-panel-sub" data-ccsubpanel2="roda">
-            <div class="cc-placeholder">
-              <span class="icon">⭕</span>
-              Roda de cores (Lift/Gamma/Gain) — em breve (Fase 2)<br>
-              <span style="font-size:9px;color:var(--dim)">SVG feColorMatrix</span>
-            </div>
-          </div>
-
-          <!-- ─── MASCARAR (usa RVM person mask existente) ─── -->
+          <div class="cc-panel-sub" data-ccsubpanel2="hsl"></div>
+          <div class="cc-panel-sub" data-ccsubpanel2="curvas"></div>
+          <div class="cc-panel-sub" data-ccsubpanel2="roda"></div>
+          <div class="cc-panel-sub" data-ccsubpanel2="mascarar"></div>
         </div>`;
 
 
@@ -8547,6 +8679,9 @@ class PropertiesPanel {
 
     // ── Wire the CapCut main+sub tab click handlers (video panel) ──
     if (type === 'video') {
+      KlipeGradeUI.mount(contentEl,clip,this.sm,NLE,this);
+      KlipeEstudio.mount(contentEl,clip,this.sm,NLE,this);
+      KlipeLutUI.mount(contentEl.querySelector('[data-lut-host]'),clip,this.sm,NLE);
       KlipeVideoTransformUI.bind(contentEl.querySelector('[data-video-transform]'),clip,this.sm,
         () => { NLE.syncPlayerFromState(); NLE.renderer.renderAll(); },
         NLE.config.width || 1920, NLE.config.height || 1080);
@@ -8559,6 +8694,7 @@ class PropertiesPanel {
       mainBtns.forEach(btn => {
         btn.addEventListener('click', () => {
           const target = btn.dataset.cctab;
+          if (NLE.preview?.p?.bypassLuts) contentEl.querySelector('[data-compare=after]')?.click();
           this._activeCcTab = target;
           mainBtns.forEach(b => b.classList.toggle('active', b === btn));
           mainPanels.forEach(p => p.classList.toggle('active', p.dataset.ccpanel === target));
@@ -8628,9 +8764,9 @@ class PropertiesPanel {
         // Audio
         'pan','pitchSemi','pitchCents','speedChange','fadeIn','fadeOut',
         'eq1Freq','eq1Gain','eq2Freq','eq2Gain','eq3Freq','eq3Gain','eq4Freq','eq4Gain','eq5Freq','eq5Gain','eq6Freq','eq6Gain'];
-      const boolProps = ['foreground','behindPerson','stabilize','muted','volumeOn','panOn','pitchOn','speedOn','eqOn'];
+      const boolProps = ['useSourceColor','foreground','behindPerson','stabilize','muted','volumeOn','panOn','pitchOn','speedOn','eqOn'];
       // Props that require a full panel re-render (different UI per value)
-      const rerenderProps = ['style','subStyle',...(type==='zoom'?['direction']:[])];
+      const rerenderProps = ['useSourceColor','foreground','style','subStyle',...(type==='zoom'?['direction']:[])];
       inputs.forEach(inp => {
         const handler = () => {
           let val = boolProps.includes(prop) ? inp.checked : numProps.includes(prop) ? parseFloat(inp.value) : inp.value;
@@ -9078,7 +9214,7 @@ const NLE = {
       if (!value || typeof value !== 'object') return value;
       const out = {};
       for (const key of Object.keys(value).sort()) {
-        if (key === 'peaks' || (key.startsWith('_') && key !== '_splitCaptions' && !key.startsWith('_caption'))) continue;
+        if (key === 'peaks' || key === 'baseDurationSec' || (key.startsWith('_') && key !== '_splitCaptions' && !key.startsWith('_caption'))) continue;
         out[key] = this._clean(value[key]);
       }
       return out;
@@ -9105,7 +9241,7 @@ const NLE = {
       this.savedFingerprint = fp;
       this.observedFingerprint = fp;
       this.dirty = false;
-      // Modo manual: nada observa, grava ou recarrega o projeto em segundo
+      // Acompanhar versões fica no módulo KlipeLive. Nenhuma gravação em segundo
       // plano. O estado so vai ao disco pelo Save ou Ctrl+S.
     },
 
@@ -9154,8 +9290,23 @@ const NLE = {
     this.renderer = new TimelineRenderer(this.sm);
     this.properties = new PropertiesPanel(this.sm);
 
-    await this.loadConfig();
+    await Promise.all([this.loadConfig(), KlipeLutUI.load()]);
 
+    const otherReels=(this.config?._reels||[]).filter(id=>!id.startsWith('short-'));
+    if(PROJETO && !KLIPE_REEL?.startsWith('short-') && (KLIPE_REEL || otherReels.length)){
+      const menu=document.createElement('select');
+      menu.title='Sequências do projeto · abre em outra aba';
+      menu.setAttribute('aria-label','Sequência do projeto');
+      menu.style.cssText='max-width:145px;color:#ffdb9c;border:1px solid #665735;border-radius:5px;padding:4px;background:#24232a';
+      menu.add(new Option('Aula principal',''));
+      for(const id of KLIPE_REEL?[KLIPE_REEL]:otherReels){
+        menu.add(new Option('Reel · '+id.replaceAll('-',' '),id));
+      }
+      menu.value=KLIPE_REEL||'';
+      menu.onchange=()=>{const u=new URL(location.origin+location.pathname);if(menu.value)u.searchParams.set('reel',menu.value);window.open(u,'_blank','noopener');menu.value=KLIPE_REEL||''};
+      document.getElementById('tb-project-title').before(menu);
+      if(KLIPE_REEL)document.getElementById('tb-project-title').hidden=true;
+    }
     this.renderer.buildTrackDOM();
     this.renderer.renderAll();
 
@@ -9167,7 +9318,7 @@ const NLE = {
     if (this.preview.iniciar) this.preview.iniciar(this.config);
 
     this.setupKeyboard();
-    this.setupRulerDrag();
+
     this.panBar.init();
     splitters.init();
 
@@ -9184,7 +9335,7 @@ const NLE = {
     // Set up shorts player message listener early so we capture shortsPlayerReady
     this.shortsPanel._setupPlayerMessages();
 
-    // Salva edicoes locais e recebe alteracoes externas sem Save nem F5.
+    // O observador só lê versões. Gravação local continua manual.
     this.liveSync.start();
     window.dispatchEvent(new Event('klipe:editor-ready'));
   },
@@ -9232,10 +9383,9 @@ const NLE = {
     }));
   },
 
-  async loadConfig() {
+  async loadConfig(incoming) {
     try {
-      const resp = await fetch(`${API_BASE}/api/config`);
-      const config = await resp.json();
+      const config = incoming || await (await fetch(`${API_BASE}/api/config`)).json();
 
       const ensureId = (c, prefix) => ({ ...c, id: c.id || prefix + Math.random().toString(36).substr(2, 5) });
 
@@ -9250,10 +9400,12 @@ const NLE = {
       // else fall back to a single clip spanning the full duration.
       const savedVideoClips = Array.isArray(config.videoClips) && config.videoClips.length > 0
         ? config.videoClips.map((c, i) => ensureId({
+            ...KlipeMix.fields(c),
             id: c.id,
             startSec: c.startSec,
             endSec: c.endSec,
             src: c.src || config.videoSrc || 'video_preview.mp4',
+            ...(Number.isFinite(c.srcStart) ? {srcStart:c.srcStart} : {}),
             ...KlipeVideoTransform.colorFields(c),
             posX: c.posX || 0,
             posY: c.posY || 0,
@@ -9334,6 +9486,8 @@ const NLE = {
         fps: config.fps || 30,
         videoSrc: config.videoSrc || 'video_preview.mp4',
         cameraLuts: config.cameraLuts,
+        autoBase: config.autoBase || {}, studioGrade: config.studioGrade,
+        videoNoise: config.videoNoise || 0,
         tracks,
         availableBrolls: config._availableBrolls || [],
         availableMusic: [...(config._availableMusic || []), ...(config._availableAmbient || [])],
@@ -9352,6 +9506,8 @@ const NLE = {
         showCaptions: config.showCaptions === true,
         showProgressBar: config.showProgressBar !== false,   // so desliga se o user desligou
         audioRegions: config.audioRegions || [],
+        ...(config.multicam ? {multicam:config.multicam} : {}),
+        audioMix: config.audioMix || null,
         enableAutoSfx: false,
         playbackRate: 1.0,
         behindPerson: false,
@@ -9402,6 +9558,7 @@ const NLE = {
       // Persist config reference for global access (aspect ratio, etc)
       this.config = config;
       this.liveSync.noteLoaded(config._revision);
+      if(this.preview && document.getElementById('base-caixa')) setTimeout(()=>KlipeBase.watch(),0);
       try { this.aspectRatio.syncLabel(); } catch(e) {}
 
       // Kick off async audio analysis for every music/sfx/video clip so waveforms
@@ -9469,26 +9626,30 @@ const NLE = {
   },
 
   _recalcVideoDuration() {
+    if(this._pagina==='cut')return;
     const s = this.sm.getState();
     const videoClips = this._allClipsOfType('video');
     if (videoClips.length === 0) return;
     const maxEnd = Math.max(...videoClips.map(c => c.endSec));
     if (maxEnd !== s.videoDuration) {
-      s.videoDuration = Math.round(maxEnd * 10) / 10;
+      s.videoDuration = maxEnd;
       console.log('[NLE] videoDuration updated to', s.videoDuration);
     }
   },
 
   async save(options = {}) {
+    if(window.KlipeShortPane?.isOpen())return false;
     const automatic = options.automatic === true;
     const silent = options.silent === true;
+    if (this.liveSync.saving || this.liveSync.applyingRemote) return false;
+    this.liveSync.saving = true;
     try {
       // Exit clip mode before saving to preserve main state
       if (!automatic && this.shortsPanel._clipMode) this.shortsPanel.exitClipMode();
       // Nunca salvar os segmentos temporarios da pagina Cut como video real
       if (!automatic && this._pagina === 'cut') this.irParaPagina('edit');
       if (automatic && (this._pagina === 'cut' || this.shortsPanel._clipMode)) return false;
-      this._recalcVideoDuration();
+      if(!options.draft)this._recalcVideoDuration();
       const s = this.sm.getState();
 
       // Z da track por clipe. `_allClipsOfType` devolve os clipes POR
@@ -9502,9 +9663,12 @@ const NLE = {
       }
 
       const config = {
+        ...(this.config?.projectName ? {projectName:this.config.projectName} : {}),
         videoDuration: s.videoDuration,
         fps: s.fps,
-        videoSrc: s.videoSrc, cameraLuts: s.cameraLuts,
+        ...(s.multicam ? {multicam:s.multicam} : {}),
+        videoSrc: s.videoSrc, cameraLuts: s.cameraLuts, studioGrade: s.studioGrade, autoBase: s.autoBase,
+        ...(s.videoNoise ? {videoNoise:s.videoNoise} : {}),
         // Dimensoes/aspecto: PRESERVA o que o projeto ja tem (vertical 9:16 etc).
         // Sem isso o save voltava pro default 1920x1080 e quebrava projeto vertical.
         width: (NLE.config && NLE.config.width) || s.width || 1920,
@@ -9515,7 +9679,7 @@ const NLE = {
         ...((NLE.config && NLE.config.keepRanges) ? { keepRanges: NLE.config.keepRanges } : {}),
         //  Persist video clips (cuts) so the segmentation survives save/load.
         videoClips: this._allClipsOfType('video').map(c => {
-          const v = { id: c.id, startSec: c.startSec, endSec: c.endSec, src: c.src };
+          const v = { ...KlipeMix.fields(c), id: c.id, startSec: c.startSec, endSec: c.endSec, src: c.src };
           // tratamento de audio do clip (aba Audio): so grava o que foi mexido
           for (const k of ['treble', 'mid', 'bass', 'denoise', 'highpass', 'loudnorm']) {
             if (c[k]) v[k] = c[k];
@@ -9523,6 +9687,7 @@ const NLE = {
           if (c.posX) v.posX = c.posX;
           if (c.posY) v.posY = c.posY;
           if (c.scale !== undefined && c.scale !== 1) v.scale = c.scale;
+          if (Number.isFinite(c.srcStart)) v.srcStart = c.srcStart;
           if (c.rotation) v.rotation = c.rotation;
           Object.assign(v, KlipeVideoTransform.savedFields(c), KlipeVideoTransform.colorFields(c));
           if (c.opacity !== undefined && c.opacity !== 1) v.opacity = c.opacity;
@@ -9537,6 +9702,9 @@ const NLE = {
         titles: this._allClipsOfType('title').map(c => {
           const t = { id: c.id, startSec: c.startSec, endSec: c.endSec, text: c.text, style: c.style };
           if (c.posX) t.posX = c.posX;
+          if (c.fusion) t.fusion = c.fusion;
+          if (c.rotation) t.rotation = c.rotation;
+          if (c.opacity !== undefined && c.opacity !== 1) t.opacity = c.opacity;
           if (c.posY) t.posY = c.posY;
           if (c.x) t.x = c.x;
           if (c.y) t.y = c.y;
@@ -9578,9 +9746,12 @@ const NLE = {
           // CAMADA (cor|alpha lado a lado) ou como retângulo opaco, então um
           // save apagava o alpha de todos os blocos da prancha e a folha virava
           // um bloco chapado por cima dela. É a razão real de "F5 sem salvar".
+          if (c.multicam) b.multicam = c.multicam;
+          if (c.surface) b.surface = c.surface;
           if (c.cenaHtml) b.cenaHtml = c.cenaHtml;
           if (c.alpha) b.alpha = true;
           if (c.foreground) b.foreground = true;
+          if (typeof c.useSourceColor==='boolean') b.useSourceColor=c.useSourceColor;
           if (c.fadeIn) b.fadeIn = c.fadeIn;
           if (c.fadeOut) b.fadeOut = c.fadeOut;
           // ponto de entrada na fonte + duração real do arquivo: sem os dois o
@@ -9638,11 +9809,13 @@ const NLE = {
           cornerRadius: c.cornerRadius || 0,
           })),
         sfx: this._allClipsOfType('sfx').map(c => ({
+          ...KlipeMix.fields(c),
           id: c.id, startSec: c.startSec, endSec: c.endSec || c.startSec + 2, src: c.src, volume: c.volume,
           fadeIn: c.fadeIn || 0, fadeOut: c.fadeOut || 0,
           srcStart: c.srcStart || 0, baseDurationSec: c.baseDurationSec,
         })),
         musicTracks: this._allClipsOfType('music').map(c => ({
+          ...KlipeMix.fields(c),
           id: c.id, startSec: c.startSec, endSec: c.endSec, src: c.src, volume: c.volume,
           fadeIn: c.fadeIn, fadeOut: c.fadeOut,
           srcStart: c.srcStart || 0, baseDurationSec: c.baseDurationSec,
@@ -9672,6 +9845,7 @@ const NLE = {
         // cai no default 'desligado' e a legenda some a cada reload.
         showCaptions: s.showCaptions === true,
         audioRegions: s.audioRegions || [],
+        ...(s.audioMix ? {audioMix:s.audioMix} : {}),
         showProgressBar: s.showProgressBar !== false,
         // marcas de corte pendentes (track de Cortes) — ficam ate serem aplicadas
         cutMarks: this._allClipsOfType('cut').map(c => ({
@@ -9756,9 +9930,10 @@ const NLE = {
         }, {}),
       };
 
+      if(options.draft)return structuredClone(config);
       const fingerprint = this.liveSync.fingerprint();
       const headers = { 'Content-Type': 'application/json' };
-      if (automatic && this.liveSync.revision) {
+      if (this.liveSync.revision) {
         headers['X-Config-Revision'] = this.liveSync.revision;
       }
       const resp = await fetch(`${API_BASE}/api/config`, {
@@ -9773,27 +9948,32 @@ const NLE = {
         erro.revision = result.revision;
         throw erro;
       }
+      this.config = {...this.config, ...config, audioMix:config.audioMix, _revision:result.revision};
       this.liveSync.noteSaved(result.revision, fingerprint);
+      window.KlipeDraft?.saved();
       if (!silent) {
         this.showToast('Saved successfully');
         this.showStatus('Saved');
       }
       return true;
     } catch (e) {
-      if (automatic && e.status === 409) {
+      if (e.status === 409) {
         this.liveSync.conflicted = true;
-        this.showToast('Outra edição chegou ao mesmo tempo. Clique Save para manter a sua.', true);
+        window.KlipeLive?.conflict();
+        this.showToast('Outra versão foi salva. Confira a atualização em Ao vivo.', true);
         this.showStatus('Conflito de edição');
       } else if (!silent) {
         this.showToast('Save failed: ' + e.message, true);
       }
       return false;
+    } finally {
+      this.liveSync.saving = false;
     }
   },
 
 
   async exportDaVinci() {
-    await this.save();
+    if (!await this.save()) return;
     this.showToast('Generating DaVinci Resolve XML...');
     try {
       const r = await (await fetch(`${API_BASE}/api/export-davinci`, { method: 'POST' })).json();
@@ -9817,7 +9997,7 @@ const NLE = {
   async exportDaVinciFull() {
     if (!confirm(' DaVinci Full Export\n\nIsso vai executar automaticamente:\n\n1. Renderizar overlay segments (ProRes 4444 alpha)\n2. Gerar FCPXML multi-track\n3. Importar timeline no DaVinci\n4. Aplicar zooms via Fusion\n\nO DaVinci Resolve precisa estar aberto.\nO ResolveForge precisa estar rodando (porta 8020).\n\nContinuar?')) return;
 
-    await this.save();
+    if (!await this.save()) return;
     // (o sync do bundle saiu junto com o motor de navegador: nada a sincronizar)
     this.showToast(' DaVinci Full: Iniciando pipeline...');
 
@@ -9856,7 +10036,7 @@ const NLE = {
   // ── RENDER OVERLAY SEGMENTS ──
   async sendToDavinci() {
     if (!confirm('Enviar projeto pra DaVinci?\n\nIsso vai:\n• Renderizar TitlesOverlay (~11 min, alpha)\n• Renderizar BrollsOverlay (~11 min, com 6 transições)\n• Mixar audio stems (voice + sfx + music)\n• Criar projeto novo no DaVinci (MotionForge_Clean_<timestamp>)\n• Buildar timeline (V1 sliced + V2 brolls + V3 titles + 4 audio tracks)\n• Injetar zoom keyframes Klipe-exact via SQLite\n\nTotal ~25 min. DaVinci precisa estar aberto.')) return;
-    await this.save();
+    if (!await this.save()) return;
     const projectName = (this.projectName || 'barreiras-academico').replace(/^.*\//, '');
     this.showToast('Enviando pra DaVinci...');
     try {
@@ -10013,7 +10193,7 @@ const NLE = {
         const hint = document.getElementById('render-engine-hint');
         if (hint) {
           hint.textContent = isForge
-            ? '⚡ ForgeRender: ffmpeg externo + NVENC GPU. Reusa overlays alpha cached do motor de navegador.'
+            ? '⚡ ForgeRender: FFmpeg com aceleração automática. Reusa overlays alpha cached do motor de navegador.'
             : '🎬 Klipe (motor de navegador x264 CPU): qualidade lossless. Mais lento (~12min).';
         }
         const btn = document.getElementById('render-start-btn');
@@ -10031,7 +10211,7 @@ const NLE = {
 
     async start() {
       // Save first
-      await NLE.save();
+      if (!await NLE.save()) return;
 
       const engine = 'forge';   // caminho unico
       this._activeEngine = engine;
@@ -10041,7 +10221,7 @@ const NLE = {
       document.getElementById('render-start-btn').style.display = 'none';
       document.getElementById('render-cancel-btn').style.display = '';
       document.getElementById('render-progress').style.display = 'block';
-      document.getElementById('render-status').textContent = `Iniciando render via ${engine === 'forge' ? 'ForgeRender (NVENC GPU)' : 'Klipe (motor de navegador CPU)'}...`;
+      document.getElementById('render-status').textContent = `Iniciando render via ${engine === 'forge' ? 'ForgeRender' : 'Klipe (motor de navegador CPU)'}...`;
       document.getElementById('render-progress-fill').style.width = '0%';
 
       const handleErr = (msg) => {
@@ -10178,7 +10358,7 @@ const NLE = {
 
       status.appendChild(document.createTextNode(' '));
       const baixar = document.createElement('a');
-      baixar.href = `${API_BASE}/api/render-forge/file?projeto=${encodeURIComponent(this._getProjeto())}`;
+      baixar.href = `${API_BASE}/api/render-forge/file?projeto=${encodeURIComponent(this._getProjeto())}&reel=${encodeURIComponent(KLIPE_REEL||"")}`;
       baixar.download = (s.outputName || 'render.mp4').split(/[\\/]/).pop();
       baixar.textContent = `Download (${s.fileSize})`;
       baixar.style.color = '#4FC3F7';
@@ -10216,7 +10396,12 @@ const NLE = {
 
       document.getElementById('render-progress-fill').style.width = progressPct + '%';
 
-      if (s.status === 'running') {
+      if(s.status==='queued'){
+        document.getElementById('render-status').textContent='Na fila · posição '+s.position;
+        document.getElementById('render-progress-fill').style.width='0%';
+        document.getElementById('render-start-btn').style.display='none';
+        document.getElementById('render-cancel-btn').style.display='';
+      }else       if (s.status === 'running') {
         document.getElementById('render-status').textContent = `${tail} — ${elapsed} decorridos`;
         document.getElementById('render-start-btn').style.display = 'none';
         document.getElementById('render-cancel-btn').style.display = '';
@@ -10252,11 +10437,11 @@ const NLE = {
       return;
     }
     const clipCount = videoTrack.clips.length;
-    if (!confirm(`Juntar Cortes:\n\n${clipCount} clips serão concatenados num único video sem gaps.\nO source video.mp4 será reencodado (NVENC). Backup será mantido em video_pre_consolidate.mp4.\n\nTÍTULOS/ZOOMS/SFX/CAPTIONS NÃO serão ajustados — você precisará re-criar ou shift manualmente.\n\nContinuar?`)) return;
+    if (!confirm(`Juntar Cortes:\n\n${clipCount} clips serão concatenados num único video sem gaps.\nO source video.mp4 será recodificado. Backup será mantido em video_pre_consolidate.mp4.\n\nTÍTULOS/ZOOMS/SFX/CAPTIONS NÃO serão ajustados — você precisará re-criar ou shift manualmente.\n\nContinuar?`)) return;
 
     // Salva primeiro pra garantir cuts persistidos
-    await this.save();
-    this.showToast('Juntando cortes via NVENC... aguarde ~30s');
+    if (!await this.save()) return;
+    this.showToast('Juntando cortes…');
 
     try {
       const r = await fetch(`${API_BASE}/api/consolidate-cuts`, {
@@ -10472,6 +10657,7 @@ const NLE = {
       videoSrc: s.videoSrc,
       fps: s.fps || 30,
       cameraLuts: s.cameraLuts,
+      videoNoise: s.videoNoise || 0,
       segments,
       // captions no preview: sem isso, trocar estilo/subStyle so aparecia depois de salvar
       captions: this._clipsByType('caption').map(c => ({
@@ -10485,6 +10671,7 @@ const NLE = {
       })),
       titles: this._clipsByType('title').map(c => ({
         id: c.id, startSec: c.startSec, endSec: c.endSec, text: c.text, style: c.style,
+        ...(c.fusion ? {fusion:c.fusion} : {}),
         ...(c.motionBroll ? { motionBroll: true } : {}),
         ...(c.posX ? { posX: c.posX } : {}),
         ...(c.posY ? { posY: c.posY } : {}),
@@ -10543,6 +10730,7 @@ const NLE = {
         // video principal, em vez de efeito fundido nele
         ...(c.alpha ? { alpha: true } : {}),
         ...(c.foreground ? { foreground: true } : {}),
+        ...(typeof c.useSourceColor==='boolean' ? { useSourceColor:c.useSourceColor } : {}),
         ...(c.posX ? { posX: c.posX } : {}),
         ...(c.posY ? { posY: c.posY } : {}),
         ...(c.scale && c.scale !== 1 ? { scale: c.scale } : {}),
@@ -10566,8 +10754,8 @@ const NLE = {
         borderWidth: c.borderWidth || 0,
         cornerRadius: c.cornerRadius || 0,
       })),
-      sfx: this._clipsByType('sfx').map(c => ({ startSec: c.startSec, endSec: c.endSec, src: c.src, volume: c.volume, fadeIn: c.fadeIn || 0, fadeOut: c.fadeOut || 0, speed: c.speed || 1, srcStart: c.srcStart || 0, baseDurationSec: c.baseDurationSec })),
-      musicTracks: this._clipsByType('music').map(c => ({ startSec: c.startSec, endSec: c.endSec, src: c.src, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, speed: c.speed || 1, srcStart: c.srcStart || 0, baseDurationSec: c.baseDurationSec })),
+      sfx: this._clipsByType('sfx').map(c => ({ id:c.id, ...KlipeMix.fields(c), startSec: c.startSec, endSec: c.endSec, src: c.src, volume: c.volume, fadeIn: c.fadeIn || 0, fadeOut: c.fadeOut || 0, speed: c.speed || 1, srcStart: c.srcStart || 0, baseDurationSec: c.baseDurationSec })),
+      musicTracks: this._clipsByType('music').map(c => ({ ...KlipeMix.fields(c), id:c.id, startSec: c.startSec, endSec: c.endSec, src: c.src, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, speed: c.speed || 1, srcStart: c.srcStart || 0, baseDurationSec: c.baseDurationSec })),
       // A correcao de cor NUNCA era mandada pro player — por isso escolher um
       // filtro nao mudava nada no preview: o estado guardava certo e o preview
       // nunca ficava sabendo. O painel de Filtros grava aqui
@@ -10611,7 +10799,7 @@ const NLE = {
       barColor: s.barColor || '#E8940A',
       barHeight: s.barHeight || 4,
       // Video base transform (from the video clip properties)
-      videoClips: this._clipsByType('video').map(c => ({
+      videoClips: this._clipsByType('video').map(c => ({ ...KlipeMix.fields(c),
         startSec:c.startSec,endSec:c.endSec,posX:c.posX || 0,posY:c.posY || 0,scale:c.scale ?? 1,
         rotation:c.rotation || 0,...KlipeVideoTransform.savedFields(c),...KlipeVideoTransform.colorFields(c),
       })),
@@ -10620,6 +10808,7 @@ const NLE = {
       videoBaseScale: (() => { const vc = this._clipsByType('video')[0]; return vc?.scale || 1; })(),
       videoRotation: (() => { const vc = this._clipsByType('video')[0]; return vc?.rotation || 0; })(),
       videoOpacity: (() => { const vc = this._clipsByType('video')[0]; return vc?.opacity !== undefined ? vc.opacity : 1; })(),
+      audioMix: this._pagina === 'cut' ? null : s.audioMix,
       videoVolume: (() => { const vc = this._clipsByType('video')[0]; return vc?.volume !== undefined ? vc.volume : 1; })(),
       videoMuted: (() => { const vc = this._clipsByType('video')[0]; return !!vc?.muted; })(),
       videoFadeIn: (() => { const vc = this._clipsByType('video')[0]; return vc?.fadeIn || 0; })(),
@@ -10694,6 +10883,7 @@ const NLE = {
       config.showCaptions = false; config.showProgressBar = false;
     }
 
+    window.KlipeEdit?.monitor(config);
     this.preview._postMessage({ type: 'updateConfig', config });
   },
 
@@ -12021,7 +12211,7 @@ const NLE = {
       const painel=NLE.shortsPanel;
       const lista=est.shortsClips||[];
       if(lista.some(c=>c.startSec===inicio&&c.endSec===fim))return NLE.showToast('Este trecho já está em Shorts.');
-      painel._clips=[...lista,{id:crypto.randomUUID(),index:1+Math.max(0,...lista.map(c=>Number(c.index)||0)),
+      painel._clips=[...lista,{...painel._draft(),id:crypto.randomUUID(),index:1+Math.max(0,...lista.map(c=>Number(c.index)||0)),
         startSec:inicio,endSec:fim,duration:+segundos.toFixed(2),topic:titulo.slice(0,88),meu:true,score:0,style:'talkingHead'}];
       painel.salvarClipes();
       this.fechar();
@@ -12351,6 +12541,7 @@ const NLE = {
     async carregar() {
       try {
         const r = await (await fetch(`${API_BASE}/api/ajustes`)).json();
+        document.getElementById('cfg-ff-install').hidden = r.platform !== 'win32';
         this._campos = Object.keys(r.valores);   // fonte única para o salvar
         for (const [k, v] of Object.entries(r.valores)) {
           const el = document.getElementById('cfg-' + k);
@@ -12429,8 +12620,9 @@ const NLE = {
       try {
         const r = await (await fetch(`${API_BASE}/api/ffmpeg/status`)).json();
         if (r.erro) { el.textContent = ' ' + r.erro; el.style.color = '#f85149'; return; }
-        el.textContent = r.ffmpeg_ok ? ` encontrado: ${r.ffmpeg}` : ' não encontrado nesta máquina';
-        el.style.color = r.ffmpeg_ok ? '#3fb950' : '#d29922';
+        el.textContent = ' FFmpeg · ' + (r.ffmpeg_ok ? r.ffmpeg : 'ausente') +
+          ' | FFprobe · ' + (r.ffprobe_ok ? r.ffprobe : 'ausente');
+        el.style.color = r.ffmpeg_ok && r.ffprobe_ok ? '#3fb950' : '#d29922';
       } catch (e) { el.textContent = ' falhou: ' + e.message; el.style.color = '#f85149'; }
     },
 
@@ -13965,6 +14157,9 @@ const NLE = {
   // marca e reaplicar reconstroi SEMPRE do original (nao acumula perda).
   irParaPagina(pg) {
     if (this._pagina === pg) return;
+    if(pg==='cut' && this.shortsPanel?._clipMode)return;
+    if(pg==='cut' && window.KlipeWorkspace?.getState().mode!=='edit')window.KlipeWorkspace?.reset();
+    this.preview?.pause();
     this._pagina = pg;
     document.body.classList.toggle('pagina-cut', pg === 'cut');
     const acoes = document.getElementById('cut-acoes');
@@ -13983,11 +14178,15 @@ const NLE = {
       const feitos = (cfg.appliedCutMarks || []).slice().sort((a, b) => a.startSec - b.startSec);
       const durOrig = +(s.videoDuration + feitos.reduce((a, m) => a + (m.endSec - m.startSec), 0)).toFixed(3);
       if (vTrack) {
+        this._histMontagem={undo:this.sm.undoSystem,selection:s.selection,track:s.selectedTrackId};
+        this.sm.undoSystem=new UndoSystem();
+        s.selection=[];s.selectedTrackId=null;
         if (!vTrack._clipsInteiros) vTrack._clipsInteiros = vTrack.clips;
         const base = vTrack._clipsInteiros[0] || {};
         // ORIGINAL COMPLETO em pedaços: cada pedaço é o que FICA, e o vão entre
         // eles é o corte. É a borda do pedaço que você puxa pra ajustar.
-        const orig = (base.src || '').replace('.mp4', '_PRE_CORTES.mp4');
+        const source=base.src||s.videoSrc;
+        const orig = feitos.length ? source.replace(/\.mp4$/i, '_PRE_CORTES.mp4') : source;
         const pedacos = []; let pos = 0;
         for (const m of feitos) {
           if (m.startSec > pos + 0.02) pedacos.push([pos, m.startSec]);
@@ -14008,6 +14207,11 @@ const NLE = {
       if (vTrack && vTrack._clipsInteiros) {
         vTrack.clips = vTrack._clipsInteiros;   // volta a ser 1 clip contínuo
         delete vTrack._clipsInteiros;
+      }
+      if(this._histMontagem){
+        this.sm.undoSystem=this._histMontagem.undo;
+        s.selection=this._histMontagem.selection;s.selectedTrackId=this._histMontagem.track;
+        this._histMontagem=null;
       }
       if (s._durEdit) { s.videoDuration = s._durEdit; delete s._durEdit; }
     }
@@ -14052,7 +14256,7 @@ const NLE = {
     const vt = s.tracks.find(t => t.type === 'video');
     if (!vt) return [];
     const segs = vt.clips.slice().sort((a, b) => a.startSec - b.startSec);
-    if (segs.length < 2) return [];
+    if (!segs.length) return [];
     const dur = s.videoDuration;
     const marcas = [];
     if (segs[0].startSec > 0.05) marcas.push({ startSec: 0, endSec: +segs[0].startSec.toFixed(3) });
@@ -14070,12 +14274,6 @@ const NLE = {
     // na página Cut os cortes vêm dos vãos; fora dela, da track de Cortes
     let marcas = (this._pagina === 'cut') ? this._cortesDosVaos() : this._allClipsOfType('cut');
     if (!marcas.length) { NLE.showToast('Nenhum corte marcado', true); return; }
-    // grava as marcas no estado pra o backend enxergar exatamente o que você viu
-    const ct = s.tracks.find(t => t.type === 'cut');
-    if (ct) ct.clips = marcas.map((m, i) => ({
-      id: m.id || ('cut' + i), startSec: m.startSec, endSec: m.endSec,
-      label: m.tipo || 'pausa', text: m.info || '',
-    }));
     const total = marcas.reduce((a, c) => a + (c.endSec - c.startSec), 0);
     const aviso2 = [
       `Aplicar ${marcas.length} cortes (−${total.toFixed(1)}s) no vídeo?`,
@@ -14084,7 +14282,13 @@ const NLE = {
       'As legendas são refeitas do áudio novo. Dá pra desfazer restaurando o backup.',
     ].join('\n');
     if (!confirm(aviso2)) return;
-    await NLE.save();
+    // grava as marcas no estado pra o backend enxergar exatamente o que você viu
+    const ct = s.tracks.find(t => t.type === 'cut');
+    if (ct) ct.clips = marcas.map((m, i) => ({
+      id: m.id || ('cut' + i), startSec: m.startSec, endSec: m.endSec,
+      label: m.tipo || 'pausa', text: m.info || '',
+    }));
+    if (!await NLE.save()) return;
     NLE.showToast('Aplicando cortes… 2-4 min (corte + legendas)');
     try {
       const r = await fetch('/api/cortes/aplicar', { method: 'POST' }).then(r => r.json());
@@ -14455,6 +14659,7 @@ const NLE = {
   _previewSpeed: 1,
   setPreviewSpeed(speed) {
     this._previewSpeed = speed;
+    const rate=document.getElementById('ke-rate');if(rate)rate.value=String(speed);
     // In clip mode, send to shorts player instead
     if (this.shortsPanel && this.shortsPanel._clipMode) {
       this.shortsPanel.setSpeed(speed);
@@ -14516,6 +14721,7 @@ const NLE = {
     const s = this.sm.getState();
     const t = s.playhead;
     const total = s.videoDuration || 912;
+    window.KlipeEdit?.clock(s);
     document.getElementById('toolbar-time').textContent = this.formatTime(t);
     document.getElementById('vtime').textContent = `${this.formatTime(t)} / ${this.formatTime(total)}`;
   },
@@ -14553,16 +14759,18 @@ const NLE = {
         const newClip = JSON.parse(JSON.stringify(clip));
         newClip.id = clip.id[0] + Math.random().toString(36).substr(2, 6);
         newClip.startSec = ph;
+        KlipeSplit.split(clip,newClip);
         // A metade de baixo tem que continuar de onde a de cima parou NA FONTE.
         // O clone copiava o `srcStart` inteiro, então as duas metades tocavam o
         // mesmo trecho e o corte virava repetição — invisível enquanto o
         // srcStart era ignorado no desenho, visível agora que não é.
         if (clip.baseDurationSec > 0) {
           const velClip = Math.max(0.1, clip.speed || 1);
-          newClip.srcStart = +((clip.srcStart || 0) + (ph - clip.startSec) * velClip).toFixed(3);
+          const origin = clip.srcStart ?? (track.type==='video' && clip.src===s.videoSrc ? clip.startSec : 0);
+          newClip.srcStart = +(origin + (ph - clip.startSec) * velClip).toFixed(6);
         }
         clip.endSec = ph;
-        track.clips.push(newClip);
+        track.clips.splice(track.clips.indexOf(clip)+1,0,newClip);
       }
       totalSplit += crossing.length;
     }
@@ -16052,13 +16260,16 @@ const NLE = {
   // ── KEYBOARD ──
   setupKeyboard() {
     document.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
-        if (e.key === 'Escape') e.target.blur();
+      if(e.defaultPrevented||e.isComposing)return;
+      if(e.target.isContentEditable||e.target.closest?.('input,textarea,select,[role=textbox],dialog[open]')){
+        if(e.key==='Escape'&&!e.target.closest('dialog'))e.target.blur();
         return;
       }
 
       const ctrl = e.ctrlKey || e.metaKey;
       const shift = e.shiftKey;
+      if(e.altKey||ctrl&&!['s','z','d','c','v','a'].includes(e.key.toLowerCase()))return;
+      if(e.target.closest?.('button')&&e.key===' ')return;
 
       // `e.key` de LETRA vem em caixa alta quando o Caps Lock está ligado ou o
       // Shift está pressionado, e todo `case` aqui embaixo é minúsculo. Duas
@@ -16163,6 +16374,7 @@ const NLE = {
     if (el) { el.remove(); return; }
     el = document.createElement('div');
     el.id = 'shortcuts-help';
+    el.setAttribute('role','dialog');
     el.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99999;background:#0f0f14;border:2px solid #4a148c;border-radius:8px;padding:24px 32px;box-shadow:0 20px 60px rgba(0,0,0,0.8);color:#ddd;font-family:monospace;font-size:12px;max-width:640px;max-height:80vh;overflow:auto';
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
@@ -16205,7 +16417,12 @@ const NLE = {
         #shortcuts-help > div > div > div { padding: 3px 0; color:#bbb; }
       </style>
     `;
-    document.body.appendChild(el);
+    const search=document.createElement('input');search.type='search';search.placeholder='Buscar comando ou tecla';search.ariaLabel=search.placeholder;
+    search.style.cssText='display:block;width:100%;margin-bottom:12px';
+    el.firstElementChild.after(search);
+    search.oninput=()=>{for(const row of el.querySelectorAll('div:has(>kbd)'))row.hidden=!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase())};
+    el.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'||e.key==='F1'){e.preventDefault();el.remove()}};
+    document.body.appendChild(el);search.focus();
   },
 
   toggleSnap() {
@@ -16890,6 +17107,7 @@ const NLE = {
     set _filterPresets(v) { /* ignore writes — we read from localStorage */ },
 
     switchTab(tab) {
+      window.KlipeEdit?.library(tab);
       this._currentTab = tab;
       this._filter = '';
       const searchEl = document.getElementById('ml-search');
@@ -16936,6 +17154,7 @@ const NLE = {
       const mlHeader = document.querySelector('#media-lib .ml-header');
       if (mlHeader) mlHeader.style.display = ((tab === 'audio' && this._currentSubtab === 'criar') || (tab === 'media' && this._mediaSubtab === 'cena')) ? 'none' : '';
       // Show "Vídeo Principal" button only on Media tab
+      KlipeBase.visibility();
       const importMainBtn = document.getElementById('ml-import-main-btn');
       if (importMainBtn) importMainBtn.style.display = tab === 'media' ? '' : 'none';
       // (o botao "Gerar IA" nao existe mais aqui — foi pro copiloto)
@@ -17000,7 +17219,7 @@ const NLE = {
         // Combina: o vídeo principal + b-rolls disponíveis
         if (s.videoSrc) {
           items.push({
-            name: basename(s.videoSrc) || 'Vídeo principal',
+            name: KlipeBase.name(s.videoSrc) || basename(s.videoSrc) || 'Vídeo principal',
             src: s.videoSrc,
             type: 'main-video',
             isVideo: true,
@@ -17015,10 +17234,10 @@ const NLE = {
         ];
         const seen = new Set();
         const brolls = brollRefs.flatMap(b => {
-          const src = typeof b === 'string' ? b : (b.src || b.path || '');
+          const src = KlipeBase.available(typeof b === 'string' ? b : (b.src || b.path || ''));
           if (!src || seen.has(src)) return [];
           seen.add(src);
-          const rawName = typeof b === 'string' ? b : (b.name || b.label || src);
+          const rawName = KlipeBase.name(src) || (typeof b === 'string' ? b : (b.name || b.label || src));
           return [{
             name: basename(rawName),
             src,
@@ -17534,8 +17753,8 @@ const NLE = {
           const st = document.createElement('style');
           st.id = 'ml-anim-css';
           st.textContent = `
-            @keyframes mlPrevLoop {0%{opacity:0;transform:translateY(8px) scale(.9)}10%{opacity:1;transform:translateY(0) scale(1.05)}16%{transform:scale(1)}80%{opacity:1;transform:none}94%,100%{opacity:0;transform:translateY(-5px) scale(.97)}}
-            .ml-anim .ml-card-thumb > * > * { animation: mlPrevLoop 2.6s ease-in-out infinite; }
+            @keyframes mlPrevLoop {from{transform:translateY(5px) scale(.94)}to{transform:none}}
+            .ml-anim .ml-card:hover .ml-card-thumb > div { animation: mlPrevLoop .28s ease-out; }
             .ml-catbar { grid-column: 1 / -1; display:flex; gap:5px; align-items:center; flex-wrap:wrap; padding:2px 0 6px; }
             .ml-catpill { cursor:pointer; padding:4px 11px; border-radius:16px; font-size:10px; font-weight:700; font-family:system-ui; color:#999; background:#17171c; border:1px solid #2a2a32; text-transform:uppercase; letter-spacing:0.5px; }
             .ml-catpill.on { color:#fff; background:var(--accent, #E8940A); border-color:var(--accent, #E8940A); }
@@ -17543,11 +17762,11 @@ const NLE = {
           document.head.appendChild(st);
         }
         if (this._textCat === undefined) this._textCat = 'all';
-        if (this._textAnim === undefined) this._textAnim = true;
+        if (this._textAnim === undefined) this._textAnim = !matchMedia('(prefers-reduced-motion: reduce)').matches;
         const CATS = (NLE.stylePicker && NLE.stylePicker.CATS) || {};
         const visiveis = items.filter(it =>
           this._textCat === 'all' || (CATS[it.style] || 'motion') === this._textCat);
-        const pills = [['all', 'Todos'], ['titulo', 'Títulos'], ['motion', 'Motions'], ['transicao', 'Transições']]
+        const pills = [['all', 'Todos'], ['titulo', 'Títulos'], ['motion', 'Animações'], ['transicao', 'Passagens de texto']]
           .map(([id, nome]) => `<span class="ml-catpill ${this._textCat === id ? 'on' : ''}" data-mlcat="${id}">${nome}</span>`).join('');
         list.classList.toggle('ml-anim', this._textAnim);
         list.innerHTML = `<div class="ml-catbar">${pills}
@@ -17561,7 +17780,7 @@ const NLE = {
           const usoHtml = it.uso ? `<div class="ml-card-uso">${it.uso}</div>` : '';
           // MINI-VIDEO do estilo real (generate_style_previews.py); 404 -> onerror
           // remove o video e fica o mockup CSS por baixo
-          const vid = `<video src="/style_previews/${it.style}.mp4" muted loop autoplay playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2" onerror="this.remove()"></video>`;
+          const vid = '<video data-preview="/style_previews/'+encodeURIComponent(it.style)+'.mp4" muted loop playsinline preload="none" hidden></video>';
           return `
             <div class="ml-card" data-idx="${i}" title="${it.name} — ${it.desc || ''}" draggable="true">
               <div class="ml-card-thumb" style="background:#0a0a0f;position:relative">
@@ -17582,8 +17801,21 @@ const NLE = {
         if (animTg) animTg.addEventListener('change', () => {
           this._textAnim = animTg.checked;
           list.classList.toggle('ml-anim', this._textAnim);
+          if(!this._textAnim)list.querySelectorAll('video[data-preview]').forEach(v=>{v.pause();v.hidden=true});
         });
         list.querySelectorAll('.ml-card').forEach(el => {
+          const video=el.querySelector('video[data-preview]');
+          if(video){
+            const stop=()=>{video.pause();video.hidden=true};
+            video.onerror=()=>{stop();video.remove()};
+            video.onplaying=()=>{video.hidden=!this._textAnim||!el.matches(':hover')};
+            el.addEventListener('mouseenter',()=>{
+              if(!this._textAnim||!video.isConnected)return;
+              if(!video.src)video.src=video.dataset.preview;
+              video.play().catch(stop);
+            });
+            el.addEventListener('mouseleave',stop);
+          }
           el.addEventListener('click', () => this._onItemClick(items[parseInt(el.dataset.idx)]));
           el.addEventListener('dragstart', (e) => {
             e.dataTransfer.setData('text/plain', JSON.stringify(items[parseInt(el.dataset.idx)]));
@@ -18324,32 +18556,6 @@ const NLE = {
     }, 1500);
   },
 
-  setupRulerDrag() {
-    const rulerWrap = document.getElementById('ruler-wrap');
-    let draggingRuler = false;
-
-    rulerWrap.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      draggingRuler = true;
-      this.seekFromRulerX(e);
-    });
-
-    document.addEventListener('mousemove', (e) => {
-      if (!draggingRuler) return;
-      this.seekFromRulerX(e);
-    });
-
-    document.addEventListener('mouseup', () => { draggingRuler = false; });
-  },
-
-  seekFromRulerX(e) {
-    const wrap = document.getElementById('ruler-wrap');
-    const rect = wrap.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const sec = this.renderer.xToSec(x);
-    this.preview.seekTo(sec);
-  },
-
   // ── AUDIO PROCESSING PANEL ──
   // ── ASPECT RATIO ──
   aspectRatio: {
@@ -18513,9 +18719,9 @@ const NLE = {
       body.innerHTML = `
         <p style="color:#aaa;font-size:13px;margin:0 0 8px">Slug do projeto (so letras, numeros e tracos):</p>
         <input class="proj-save-input" id="proj-new-slug" placeholder="ex: meu-novo-projeto" autofocus>
-        <p style="color:#aaa;font-size:13px;margin:14px 0 8px">Vídeo principal (opcional — pode importar depois):</p>
+        <p style="color:#aaa;font-size:13px;margin:14px 0 8px">Vídeos opcionais · O primeiro entra na V1. As demais câmeras vão para a biblioteca. Tratamento automático ao importar.</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input type="file" id="proj-new-video" accept="video/*" style="flex:1;color:#fff;font-size:12px;background:#1a1a2a;border:1px solid #444;border-radius:6px;padding:8px;cursor:pointer">
+          <input type="file" id="proj-new-video" multiple accept="video/*" style="flex:1;color:#fff;font-size:12px;background:#1a1a2a;border:1px solid #444;border-radius:6px;padding:8px;cursor:pointer">
           <button onclick="document.getElementById('proj-new-video').value=''; document.getElementById('proj-new-vstatus').textContent='nenhum arquivo'" style="background:#333;border:1px solid #555;color:#aaa;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:11px">Limpar</button>
         </div>
         <div id="proj-new-vstatus" style="color:#888;font-size:11px;margin-top:6px">nenhum arquivo</div>
@@ -18536,7 +18742,7 @@ const NLE = {
         if (fi) fi.addEventListener('change', () => {
           const f = fi.files?.[0];
           const status = document.getElementById('proj-new-vstatus');
-          if (f) status.textContent = `${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;
+          if (f) status.textContent = 'V1 · '+f.name+(fi.files.length>1?' + '+(fi.files.length-1)+' na biblioteca':'');
           else status.textContent = 'nenhum arquivo';
         });
       }, 100);
@@ -18556,14 +18762,14 @@ const NLE = {
       const body = document.getElementById('proj-body');
       body.innerHTML = `
         <p style="color:#aaa;font-size:13px;margin:0 0 8px">Projeto ativo: <code style="color:#FF9800">${slug}</code></p>
-        <p style="color:#aaa;font-size:13px;margin:14px 0 8px">Selecione o vídeo:</p>
-        <input type="file" id="proj-import-video" accept="video/*" style="width:100%;color:#fff;font-size:12px;background:#1a1a2a;border:1px solid #444;border-radius:6px;padding:8px;cursor:pointer">
+        <p style="color:#aaa;font-size:13px;margin:14px 0 8px">O primeiro vídeo substitui a V1. As outras câmeras vão para a biblioteca.</p>
+        <input type="file" id="proj-import-video" multiple accept="video/*" style="width:100%;color:#fff;font-size:12px;background:#1a1a2a;border:1px solid #444;border-radius:6px;padding:8px;cursor:pointer">
         <div id="proj-import-vstatus" style="color:#888;font-size:11px;margin-top:6px">nenhum arquivo</div>
         <div id="proj-import-progress" style="display:none;margin-top:14px">
           <div style="background:#222;border-radius:4px;overflow:hidden;height:8px"><div id="proj-import-bar" style="background:#43A047;height:100%;width:0%;transition:width .2s"></div></div>
           <div id="proj-import-pct" style="color:#aaa;font-size:11px;margin-top:6px">0%</div>
         </div>
-        <p style="color:#888;font-size:11px;margin-top:14px;line-height:1.5">Faz upload pra <code>public/projects/${slug}/video_preview.mp4</code>, roda ffprobe pra detectar dimensões/fps/duração e atualiza o edit_config.</p>
+        <p style="color:#888;font-size:11px;margin-top:14px;line-height:1.5">Análise e tratamento locais. Os originais são preservados. Para manter a V1, adicione outra câmera pela Base de imagem.</p>
       `;
       document.getElementById('proj-overlay').classList.add('open');
       setTimeout(() => {
@@ -18571,7 +18777,7 @@ const NLE = {
         if (fi) fi.addEventListener('change', () => {
           const f = fi.files?.[0];
           const status = document.getElementById('proj-import-vstatus');
-          if (f) status.textContent = `${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;
+          if (f) status.textContent = 'V1 · '+f.name+(fi.files.length>1?' + '+(fi.files.length-1)+' na biblioteca':'');
           else status.textContent = 'nenhum arquivo';
         });
       }, 100);
@@ -18590,13 +18796,16 @@ const NLE = {
       return m ? m[1] : null;
     },
 
-    async _uploadVideo(slug, file, progressCb) {
+    async _uploadVideo(slug, file, progressCb, extra=false) {
+      await KlipeBase.ready(slug);
       // Upload via raw POST with X-Project-Slug + X-Filename headers + binary body
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${API_BASE}/api/projects/upload-video`);
         xhr.setRequestHeader('X-Project-Slug', slug);
-        xhr.setRequestHeader('X-Filename', file.name);
+        xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+        xhr.setRequestHeader('X-H264', KlipeBase.hasHEVC()?'0':'1');
+        xhr.setRequestHeader('X-Camera-Extra', extra?'1':'0');
         xhr.setRequestHeader('Content-Type', 'application/octet-stream');
         xhr.upload.onprogress = e => {
           if (e.lengthComputable && progressCb) progressCb(Math.round(e.loaded / e.total * 100));
@@ -18620,7 +18829,7 @@ const NLE = {
       const body = document.getElementById('proj-body');
       body.innerHTML = `
         <p style="color:#aaa;font-size:13px;margin:0 0 12px">Nome do projeto:</p>
-        <input class="proj-save-input" id="proj-name-input" placeholder="Ex: Comorbidades TEA - Dra Elizangila" autofocus>
+        <input class="proj-save-input" id="proj-name-input" placeholder="Ex: Aula sobre educação inclusiva" autofocus>
       `;
       document.getElementById('proj-overlay').classList.add('open');
       setTimeout(() => document.getElementById('proj-name-input')?.focus(), 100);
@@ -18770,6 +18979,7 @@ const NLE = {
             document.getElementById('proj-import-bar').style.width = pct + '%';
             document.getElementById('proj-import-pct').textContent = pct + '%';
           });
+          await KlipeBase.more(slug,fi.files);
           NLE.showToast(`Vídeo importado: ${(result.duration||0).toFixed(1)}s · ${result.width}x${result.height}`);
           this.close();
           setTimeout(() => window.location.href = `/p/${slug}`, 400);
@@ -18805,6 +19015,7 @@ const NLE = {
               const up = await this._uploadVideo(result.slug, videoFile, pct => {
                 status.textContent = `Enviando vídeo... ${pct}%`;
               });
+              await KlipeBase.more(result.slug,fi.files);
               NLE.showToast(`Projeto criado + vídeo importado (${up.duration.toFixed(1)}s)`);
             } catch(e) {
               NLE.showToast(`Projeto criado mas upload falhou: ${e.message}`, true);
@@ -18827,7 +19038,7 @@ const NLE = {
         if (!name) { NLE.showToast('Digite um nome pro projeto', true); return; }
         try {
           // Save current state first
-          await NLE.save();
+          if (!await NLE.save()) return;
           const r = await fetch(`${API_BASE}/api/projects/save`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -19178,14 +19389,17 @@ const NLE = {
         const r = await fetch(`${API_BASE}/api/import-broll-batch`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ files })
+          body: JSON.stringify({files,slug:NLE.projectManager._getActiveSlug(),h264:!KlipeBase.hasHEVC()})
         });
         const result = await r.json();
         if (result.ok) {
           this._setStatus(` ${result.imported.length} B-Roll(s) importados: ${result.imported.join(', ')}`, 'success');
           // Update available brolls in state
           const s = NLE.sm.getState();
-          s.availableBrolls = result.brolls;
+          s.availableBrolls = result.brolls.map(KlipeBase.available);
+          KlipeBase.watch();
+          NLE.mediaLib.render();
+          if(result.errors?.length) this._setStatus(result.errors.join(' · '),'error');
           NLE.showToast(`${result.imported.length} B-Roll(s) importados!`);
           this._selected.clear();
           this._updateSelectedBar();
@@ -19476,6 +19690,16 @@ const NLE = {
 
   // ── SHORTS PANEL (integrated sidebar in main editor) ──
   shortsPanel: {
+    _vertical(clip) {
+      const id='short-'+clip.id;
+      if(KLIPE_REEL || !NLE.config?._reels?.includes(id))return null;
+      const url=new URL(location.pathname,location.origin);
+      url.searchParams.set('reel',id);
+      return url.href;
+    },
+    _draft() {
+      return {verticalDraft:true,titleObjects:[],brollObjects:[],zoomObjects:[],musicObjects:[],sfxObjects:[]};
+    },
     _pollTimer: null,
     _clips: [],
     _captions: [],
@@ -19579,9 +19803,11 @@ const NLE = {
 
     toggleSidebar() {
       const el = document.getElementById('shorts-sidebar-main');
+      if(el.classList.contains('open') && !window.KlipeShortPane?.leave())return false;
       el.classList.toggle('open');
       document.getElementById('kw-shorts')?.setAttribute('aria-pressed',String(el.classList.contains('open')));
       if (el.classList.contains('open')) {
+        this._lessonTime=NLE.sm.getState().playhead;
         this.checkStatus();
         // Traz de volta os clipes salvos no projeto.
         //
@@ -19591,27 +19817,23 @@ const NLE = {
         // salvou" quando o problema era o nome do campo.
         if (this._clips.length === 0) {
           this.carregarClipes();
-          this._loadCaptions();
         }
+        this._loadCaptions();
       } else {
         if (this._clipMode) this.exitClipMode();
+        if(Number.isFinite(this._lessonTime)){
+          NLE.preview.pause();
+          NLE.preview.seekTo(this._lessonTime);
+          this._lessonTime=null;
+        }
       }
     },
 
     async _loadCaptions() {
       if (this._captions.length > 0) return;
       const s = NLE.sm.getState();
-      // A montagem inteira já pode estar legendada com cenas nativas.
+      // Cenas da aula não entram no rascunho vertical.
       // Evita importar outra legenda por cima de uma sequência contínua.
-      const scenes = s.tracks.filter(t => t.type === 'title').flatMap(t => t.clips)
-        .filter(t => t.cena?.camadas?.some(layer => layer.texto === '@linha1'))
-        .sort((a,b) => a.startSec - b.startSec);
-      let covered = 0;
-      for (const scene of scenes) {
-        if (scene.startSec > covered + 0.001) break;
-        covered = Math.max(covered, scene.endSec);
-      }
-      if (s.videoDuration > 0 && covered >= s.videoDuration - 0.001) return;
       let capUrl = '/transcription.json';
       if (s.videoSrc && s.videoSrc.includes('/')) {
         const projDir = s.videoSrc.substring(0, s.videoSrc.lastIndexOf('/'));
@@ -19621,7 +19843,7 @@ const NLE = {
         const cr = await fetch(capUrl);
         if (cr.ok) {
           const data = await cr.json();
-          this._captions = data.map(seg => ({ startSec: seg.start, endSec: seg.end, text: seg.text }));
+          this._captions = data.map(seg => ({ startSec: seg.start, endSec: seg.end, text: seg.text, words:seg.words }));
         }
       } catch(e) {}
     },
@@ -19655,6 +19877,8 @@ const NLE = {
       if (saved.captionX !== undefined) NLE.sm.state.captionX = saved.captionX;
       if (saved.captionY !== undefined) NLE.sm.state.captionY = saved.captionY;
       NLE.sm.state.zoom = saved.zoom;
+      document.getElementById('zoom-slider').value=saved.zoom;
+      document.getElementById('zoom-val').textContent=Number(saved.zoom.toFixed(1))+' px/s';
       NLE.sm.state.scrollX = saved.scrollX;
       NLE.sm.state.selection = [];
       NLE.sm.state.selectedTrackId = null;
@@ -19670,6 +19894,7 @@ const NLE = {
       document.getElementById('ssm-back-btn').style.display = 'none';
       document.getElementById('main-area').classList.remove('clip-mode');
       document.querySelectorAll('.ssm-clip').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.ssm-info .vertical-focus').forEach(el=>el.remove());
       NLE.showToast('Voltou ao projeto principal');
     },
 
@@ -19689,6 +19914,7 @@ const NLE = {
       // outras tres estavam no save(), no payload do preview e na chave de
       // cache. Espalhar torna a classe impossivel aqui.
       // `behindPerson` saiu junto: morto de ponta a ponta.
+      clip.verticalDraft=true;
       clip.titleObjects = titleClips.map(c => ({
         ...JSON.parse(JSON.stringify(c)),
         _shortsReset: true,
@@ -19757,7 +19983,7 @@ const NLE = {
           // Update main play button when in clip mode
           if (this._clipMode) {
             const btn = document.getElementById('btn-play');
-            if (btn) btn.innerHTML = e.data.playing ? '&#9646;&#9646; Pause' : '&#9654; Play';
+            if (btn) btn.innerHTML = e.data.playing ? '&#9646;&#9646; Pausar' : '&#9654; Reproduzir';
           }
         }
         if (e.data.type === 'shortsFrameUpdate' && this._clipMode) {
@@ -19791,7 +20017,7 @@ const NLE = {
     // Parse: aceita "71.5", "1:11.5", "01:11", "2:02.0"
     _parseTimeInput(v) {
       if (typeof v !== 'string') v = String(v || '');
-      v = v.trim();
+      v = v.trim().replace(',', '.');
       if (!v) return NaN;
       if (v.includes(':')) {
         const parts = v.split(':');
@@ -19823,7 +20049,7 @@ const NLE = {
         for(const c of resposta.clips){
           const a=Math.max(0,c.startSec),b=Math.min(c.endSec,estado.videoDuration);
           if(!(b>a)||lista.some(x=>x.startSec<b && x.endSec>a))continue;
-          lista.push({index:++idx,id:crypto.randomUUID(),startSec:a,endSec:b,duration:+(b-a).toFixed(2),
+          lista.push({...this._draft(),index:++idx,id:crypto.randomUUID(),startSec:a,endSec:b,duration:+(b-a).toFixed(2),
             topic:c.topic||'Sugestão '+idx,score:c.score,style:c.style,_disabled:true,sugerido:true});
           novos++;
         }
@@ -19849,13 +20075,155 @@ const NLE = {
     // Um clipe feito a mao comeca onde o cursor esta e dura 30 s — o tamanho
     // que a maioria das plataformas trata como short. `meu: true` e o que
     // protege ele: a proxima deteccao nao o substitui.
+    async porFala(){
+      if(this._clipMode||KLIPE_REEL)return NLE.showToast('Volte à montagem principal.',true);
+      const d=document.createElement('dialog');
+      d.style.cssText='background:#202328;color:#eee;border:1px solid #444;border-radius:10px;padding:18px;width:min(580px,85vw);font:13px system-ui';
+      d.innerHTML='<form method="dialog"><button style="float:right">Fechar</button></form><b>Corte por fala</b><p>Confira o áudio antes de incluir a fala nos Shorts. O tempo vem da transcrição salva.</p><input type="search" placeholder="Procurar na transcrição" aria-label="Procurar na transcrição" style="width:60%"><label> Respiro <input type="number" min="0" max="2" step=".05" value=".15" style="width:54px"> s</label><div style="overflow:auto;max-height:48vh;margin-top:14px">Buscando falas…</div>';
+      document.body.append(d);d.onclose=()=>{NLE.preview.pause();d.remove()};d.showModal();
+      const [search,pad]=d.querySelectorAll('input'),list=d.querySelector('div');
+      let stop;
+      const returnTime=NLE.sm.getState().playhead;
+      d.addEventListener('close',()=>{
+        clearInterval(stop);
+        if(!this._clipMode&&!window.KlipeShortPane?.isOpen())NLE.preview.seekTo(returnTime);
+      });
+      try{
+        const r=await fetch('/api/entrega?speech=1',{method:'POST',headers:{'X-Klipe-Delivery':'1'}});
+        if(!r.ok)throw Error();
+        const {rows,revision}=await r.json();
+        const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        function range(row){
+          const margin=Math.max(0,Math.min(2,Number(pad.value)||0));
+          return [Math.max(0,row.start-margin),Math.min(NLE.sm.getState().videoDuration,row.end+margin)];
+        }
+        const choose=document.createElement('button');
+        choose.type='button';choose.textContent='Sugerir histórias · 18 a 58 s';
+        choose.style.cssText='display:block;padding:6px 10px;margin-top:12px;background:#23524b;border:1px solid #36776d;border-radius:4px;color:#fff;cursor:pointer';
+        list.before(choose);
+        const ai=document.createElement('button'),status=document.createElement('small');
+        ai.type='button';ai.textContent='Direção · LLM';
+        ai.title='Revisar as histórias preparadas pelo Codex ou outro modelo.';
+        ai.style.cssText=choose.style.cssText+'display:inline-block;margin-right:10px';
+        choose.style.display='inline-block';choose.style.marginRight='8px';
+        const tools=document.createElement('div');
+        tools.style.cssText='background:#181b20;padding:10px;margin:10px 0;border-radius:5px';
+        tools.innerHTML='<b>Plano editorial</b> · <button type="button">Exportar contexto</button> <button type="button">Importar plano</button><p style="color:#bdc7d3;margin:7px 0">Entregue o contexto ao seu modelo e peça o plano em JSON. Revise os trechos antes de adicionar aos Shorts. A transcrição permanece local até você compartilhá-la.</p><input type="file" hidden accept=".json">';
+        const [save,open]=tools.querySelectorAll('button'),pick=tools.querySelector('input');
+        status.setAttribute('role','status');status.style.color='#96e8cb';
+        choose.after(ai,tools);tools.append(status);
+        let stories=false,analysis=null;
+        async function plan(mode,body){
+          ai.disabled=choose.disabled=open.disabled=save.disabled=true;status.textContent='Conferindo a montagem…';
+          try{
+            clearInterval(stop);NLE.preview.pause();
+            const r=await fetch('/api/entrega?speech=1&narrative='+mode,{method:'POST',headers:{'X-Klipe-Delivery':'1'},body});
+            const data=await r.json();
+            if(!r.ok)throw Error(data.error);
+            if(revision!==(data.revision??data.resposta?.revisao)||revision!==NLE.liveSync.revision)throw Error('A montagem mudou. Reabra as falas.');
+            if(mode==='context'){
+              const a=document.createElement('a');
+              a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+              a.download=data.resposta.projeto+'-contexto.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+              status.textContent=data.falas.length+' falas · '+data.blocos.length+' blocos';return;
+            }
+            if(!data.stories.length)throw Error('Nenhum plano nesta versão. Exporte o contexto e importe a resposta do modelo.');
+            analysis=data.stories;stories=false;search.value='';choose.textContent='Sugerir histórias · 18 a 58 s';choose.setAttribute('aria-pressed','false');
+            ai.textContent='Ver transcrição';status.textContent=analysis.length+' histórias conferidas · '+(mode==='import'?'Prévia temporária':'Plano local');show();
+          }catch(e){status.textContent=e.message}
+          finally{ai.disabled=choose.disabled=open.disabled=save.disabled=false}
+        }
+        save.onclick=()=>plan('context');open.onclick=()=>pick.click();
+        pick.onchange=()=>{const f=pick.files[0];pick.value='';if(!f)return;if(f.size>524288){status.textContent='Plano acima de 512 KB.';return}plan('import',f)};
+        ai.onclick=()=>{
+          if(analysis){analysis=null;status.textContent='';ai.textContent='Direção · LLM';show();return}
+          plan('read');
+        };
+        choose.onclick=()=>{
+          analysis=null;status.textContent='';ai.textContent='Direção · LLM';
+          stories=!stories;
+          choose.setAttribute('aria-pressed',String(stories));
+          choose.textContent=stories?'Ver todas as falas':'Sugerir histórias · 18 a 58 s';show();
+        };
+        const show=()=>{
+          list.replaceChildren();
+          const matches=stories?KlipeStories.suggest(rows,search.value):(analysis||rows).filter(r=>norm([r.reason,r.hook,r.resolution,r.text].join(' ')).includes(norm(search.value.trim())));
+          if(!matches.length)list.textContent=rows.length?stories?'Nenhuma história com fim de frase nesse intervalo. Tente outra busca.':'Nenhuma fala encontrada.':'Sem transcrição salva para esta montagem.';
+          for(const row of matches.slice(0,150)){
+            const line=document.createElement('div'),seek=document.createElement('button'),add=document.createElement('button');
+            line.style.cssText='border-top:1px solid #464950;padding:10px 0;display:grid;align-items:center;grid-template-columns:98px 1fr 76px;gap:10px';
+            seek.textContent='▶ '+KlipeEdit.code(row.start,NLE.sm.getState().fps);
+            const existing=()=>KlipeReviewTools.existing(this._clips,...range(row),NLE.sm.getState().fps);
+            const match=existing();
+            add.textContent=match?'Abrir #'+match.index:'+ Short';
+            if(match)add.title='Já existe um corte desse trecho · '+match.topic;
+            seek.onclick=()=>{
+              const [a,b]=range(row);
+              clearInterval(stop);NLE.preview.pause();NLE.preview.seekTo(a);NLE.preview.play();
+              stop=setInterval(()=>{if(NLE.sm.getState().playhead>=b||!NLE.preview.playing){clearInterval(stop);NLE.preview.pause()}},30);
+            };
+            add.onclick=()=>{
+              if(NLE.liveSync.revision!==revision||this._clipMode)return NLE.showToast('A edição mudou. Reabra o painel.',true);
+              const [a,b]=range(row);
+              if(b-a<1){add.textContent='Mín. 1 s';return}
+              const found=existing();
+              if(found){
+                clearInterval(stop);NLE.preview.pause();NLE.preview.seekTo(returnTime);
+                d.close();this._previewClip(found.index);return;
+              }
+              const index=Math.max(0,...this._clips.map(c=>c.index||0))+1;
+              this._clips=[...this._clips,{...this._draft(),id:crypto.randomUUID(),index,startSec:a,endSec:b,duration:b-a,topic:row.beats?row.reason:row.text.slice(0,90),score:0,style:this._styles[0],meu:true}];
+              this.salvarClipes();this._renderClipsList();document.getElementById('ssm-render-btn').style.display='';
+              NLE.preview.pause();NLE.preview.seekTo(returnTime);d.close();this._previewClip(index);
+            };
+            const content=document.createElement('div');
+            if(row.reason){
+              const note=document.createElement('strong');
+              note.style.cssText='display:block;color:#87dcca;margin-bottom:5px';
+              note.textContent=row.reason+' · '+(row.end-row.start).toFixed(1)+' s';
+              content.append(note);
+              if(row.beats){
+                const summary=document.createElement('p');
+                summary.style.cssText='margin:6px 0;color:#ddd;line-height:1.45';
+                if(row.preview){
+                  const watch=document.createElement('button');
+                  watch.textContent='▶ Ensaio da aula';watch.style.cssText='float:right;color:#96e8cb';
+                  watch.onclick=()=>{
+                    clearInterval(stop);NLE.preview.pause();
+                    const screen=document.createElement('dialog'),video=document.createElement('video'),close=document.createElement('button');
+                    screen.style.cssText='padding:10px;background:#141619;border:1px solid #444;border-radius:8px;color:white';
+                    video.controls=true;video.style.cssText='width:min(85vw,1280px);max-height:78vh;display:block';
+                    close.textContent='Voltar ao plano';close.style.marginTop='8px';close.onclick=()=>screen.close();
+                    screen.onclose=()=>{video.pause();video.removeAttribute('src');video.load();screen.remove()};
+                    screen.append(video,close);document.body.append(screen);screen.showModal();video.src=row.preview;video.play().catch(()=>{});
+                  };
+                  content.append(watch);
+                }
+                summary.textContent=row.hook+' '+row.resolution;content.append(summary);
+                row.beats.forEach((beat,i)=>{
+                  const cue=document.createElement('button');
+                  cue.textContent=['Início','Meio','Fim'][i];cue.title=beat.text;cue.style.margin='0 4px 6px 0';
+                  cue.onclick=()=>{clearInterval(stop);NLE.preview.pause();NLE.preview.seekTo(beat.start)};
+                  content.append(cue);
+                });
+                content.append(document.createElement('br'));
+              }
+            }
+            content.append(document.createTextNode(row.text));
+            line.append(seek,content,add);list.append(line);
+          }
+          if(matches.length>150)list.append('Refine a busca para ver outras falas.');
+        };
+        pad.onchange=show;search.oninput=show;show();search.focus();
+      }catch{list.textContent='Não foi possível ler a transcrição deste projeto.'}
+    },
     novoClipe() {
       const est = NLE.sm.getState();
       const ini = Math.max(0, Math.min(est.playhead || 0, (est.videoDuration || 60) - 5));
       const fim = Math.min(est.videoDuration || 60, ini + 30);
       const idx = this._clips.length ? Math.max(...this._clips.map(c => c.index)) + 1 : 1;
       this._clips.push({
-        id: crypto.randomUUID(), index: idx, startSec: ini, endSec: fim,
+        ...this._draft(),id: crypto.randomUUID(), index: idx, startSec: ini, endSec: fim,
         duration: Math.round(fim - ini),
         topic: 'Clipe ' + idx, score: 0,
         style: this._styles[0], meu: true,
@@ -19881,7 +20249,7 @@ const NLE = {
         div.className = 'ssm-clip';
         div.dataset.index = clip.index;
         div.onclick = (e) => {
-          if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') return;
+          if (e.target.closest('input,select,button,a')) return;
           this._previewClip(clip.index);
         };
         div.innerHTML = `
@@ -19890,17 +20258,49 @@ const NLE = {
           <div class="ssm-info">
             <span class="ssm-topic"></span>
             <div class="ssm-meta" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
-              <input type="text" value="${this._fmtTimeMs(clip.startSec)}" onclick="event.stopPropagation()" onchange="NLE.shortsPanel._updateClipTime(${clip.index}, 'start', NLE.shortsPanel._parseTimeInput(this.value))" style="width:62px;background:#1a1a1a;border:1px solid #444;color:#e91e63;font-size:9px;padding:1px 3px;border-radius:2px;text-align:center" title="Start — aceita 71.6 ou 1:11.6">
+              <input type="text" value="${this._fmtTimeMs(clip.startSec)}" onclick="event.stopPropagation()" onchange="NLE.shortsPanel._updateClipTime(${clip.index}, 'start', NLE.shortsPanel._parseTimeInput(this.value))" style="width:62px;background:#1a1a1a;border:1px solid #444;color:#e91e63;font-size:9px;padding:1px 3px;border-radius:2px;text-align:center" title="Início — aceita 71.6 ou 1:11.6">
               <span style="color:#666">→</span>
-              <input type="text" value="${this._fmtTimeMs(clip.endSec)}" onclick="event.stopPropagation()" onchange="NLE.shortsPanel._updateClipTime(${clip.index}, 'end', NLE.shortsPanel._parseTimeInput(this.value))" style="width:62px;background:#1a1a1a;border:1px solid #444;color:#e91e63;font-size:9px;padding:1px 3px;border-radius:2px;text-align:center" title="End — aceita 122 ou 2:02">
+              <input type="text" value="${this._fmtTimeMs(clip.endSec)}" onclick="event.stopPropagation()" onchange="NLE.shortsPanel._updateClipTime(${clip.index}, 'end', NLE.shortsPanel._parseTimeInput(this.value))" style="width:62px;background:#1a1a1a;border:1px solid #444;color:#e91e63;font-size:9px;padding:1px 3px;border-radius:2px;text-align:center" title="Fim — aceita 122 ou 2:02">
               <span class="ssm-dur" data-idx="${clip.index}">${this._fmtTimeMs(clip.duration)}s</span>
-              <span class="ssm-score">${clip.meu ? 'meu' : clip.score + 'pt'}</span>
+              <span class="ssm-score">${clip.meu ? 'Manual' : (clip.score!=null ? clip.score + ' pt' : '')}</span>
               <button onclick="event.stopPropagation();NLE.shortsPanel.excluirClipe(${clip.index})" title="Excluir este clipe" style="background:none;border:none;color:#8b949e;cursor:pointer;padding:0 4px">×</button>
             </div>
           </div>
 
         `;
-        div.querySelector('.ssm-topic').textContent=clip.topic || 'Clipe '+clip.index;
+        const topic=div.querySelector('.ssm-topic');
+        topic.textContent=clip.topic || 'Clipe '+clip.index;
+        div.querySelector('.ssm-check').setAttribute('aria-label','Exportar '+topic.textContent);
+        topic.tabIndex=0;topic.setAttribute('role','button');
+        topic.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();this._previewClip(clip.index)}};
+        div.querySelector('.ssm-dur').textContent=this._fmtTimeMs(clip.endSec-clip.startSec)+(clip.endSec-clip.startSec<60?' s':'');
+        const url=this._vertical(clip);
+        const action=document.createElement(url?'button':'span');
+        action.style.cssText='display:block;font-size:11px;margin-top:5px;color:'+(url?'#86e3cb':'#dfbd87');
+        if(url){
+          action.type='button';action.className='short-open';
+          action.textContent='Editar 9:16';
+          action.title='Editar aqui em Shorts. A exportação usa a última edição salva.';
+          action.onclick=()=>this._previewClip(clip.index);
+          for(const input of div.querySelectorAll('input[type=text]')){
+            input.readOnly=true;
+            input.title='Intervalo de origem na aula. Ajuste a montagem na sequência 9:16.';
+          }
+          div.querySelector('.ssm-score').textContent='Origem';
+        }else{
+          action.textContent='Rascunho 9:16 · ajustar composição';
+          action.title='Reaproveita a fala e a cor. Monte os títulos, movimentos e áudio para a tela vertical.';
+        }
+        const info=div.querySelector('.ssm-info');
+        info.append(action);
+        if(!url && PROJETO && !KLIPE_REEL && /^[a-z0-9-]{1,58}$/.test(clip.id||'')){
+          const prepare=document.createElement('button');
+          prepare.type='button';prepare.textContent='Salvar sequência 9:16';
+          prepare.title='Cria uma timeline independente a partir deste trecho salvo, com a fala e a cor da câmera.';
+          prepare.style.cssText='margin-top:6px;padding:4px 7px;border:1px solid #457c73;border-radius:4px;color:#a0eed6;background:#203834;cursor:pointer';
+          prepare.dataset.prepare='';prepare.onclick=()=>this._createVertical(clip,prepare);
+          info.append(prepare);
+        }
         div.classList.toggle('disabled',!!clip._disabled);
         container.appendChild(div);
       }
@@ -19921,7 +20321,7 @@ const NLE = {
       }
       clip.duration = Math.round((clip.endSec - clip.startSec) * 10) / 10;
       const durEl = document.querySelector(`.ssm-dur[data-idx="${index}"]`);
-      if (durEl) durEl.textContent = this._fmtTimeMs(clip.duration) + 's';
+      if (durEl) durEl.textContent = this._fmtTimeMs(clip.duration) + (clip.duration<60?' s':'');
       // Invalida dados derivados do intervalo antigo.
       delete clip._splitCaptions;
       delete clip._captionSubStyles;
@@ -19954,96 +20354,31 @@ const NLE = {
       }
     },
 
-    // Auto-generate zoom clips — ONLY on key moments (impact, statistics, CTA)
-    // Sparse: 2-4 zooms max per ~60s clip. Not every segment gets a zoom.
-    // NEVER same type twice in a row.
-    _generateZoomsForClip(clip, captions) {
-      const zooms = [];
-      const dur = clip.endSec - clip.startSec;
-      if (dur < 5) return zooms;
-
-      const caps = (captions || []).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
-      if (caps.length === 0) return zooms;
-
-      // Scan each caption for zoom-worthy content
-      const candidates = [];
-      for (let i = 0; i < caps.length; i++) {
-        const text = (caps[i].text || '').toLowerCase();
-        const hasNumber = /\d+%|\d+\s*(mil|milhões|bilhões|vezes|por cento|x)/.test(text);
-        const hasImpact = /nunca|sempre|importante|grave|cuidado|atenção|fundamental|crucial|principal|problema|risco|perigo/.test(text);
-        const isFirst = i === 0;
-        const isLast = i === caps.length - 1;
-
-        let reason = null;
-        if (isFirst) reason = 'opening';
-        else if (isLast) reason = 'cta';
-        else if (hasNumber) reason = 'statistic';
-        else if (hasImpact) reason = 'impact';
-
-        if (reason) {
-          candidates.push({ ...caps[i], reason, index: i });
-        }
+    async _createVertical(clip,button) {
+      if(this._clipMode || NLE.liveSync.conflicted || NLE.liveSync.fingerprint()!==NLE.liveSync.savedFingerprint){
+        return NLE.showToast('Salve o trecho com Ctrl+S antes de criar a sequência.',true);
       }
-
-      // If too few candidates, add CTA at end if missing
-      if (!candidates.find(c => c.reason === 'cta') && caps.length > 2) {
-        candidates.push({ ...caps[caps.length - 1], reason: 'cta', index: caps.length - 1 });
-      }
-
-      // Limit to max 4 zooms — prioritize: opening, cta, statistic, impact
-      const priority = { opening: 0, cta: 1, statistic: 2, impact: 3 };
-      candidates.sort((a, b) => (priority[a.reason] ?? 9) - (priority[b.reason] ?? 9));
-      const selected = candidates.slice(0, 4);
-      // Re-sort by time
-      selected.sort((a, b) => a.startSec - b.startSec);
-
-      // Merge adjacent captions around each selected moment for a natural zoom span
-      let lastDir = '';
-      for (const cand of selected) {
-        // Extend zoom to cover 2-3 captions around the moment
-        const idx = cand.index;
-        const start = caps[Math.max(0, idx)].startSec;
-        const end = caps[Math.min(caps.length - 1, idx + 1)].endSec;
-        const zoomStart = Math.max(clip.startSec, start);
-        const zoomEnd = Math.min(clip.endSec, end);
-        if (zoomEnd - zoomStart < 1.5) continue;
-
-        // Ensure minimum 5s gap between zooms
-        if (zooms.length >0 && zoomStart - zooms[zooms.length - 1].endSec < 5) continue;
-
-        let dir, intensity, easing, originY;
-        if (cand.reason === 'opening') {
-          dir = 'in'; intensity = 1.2; easing = 'easeInOut'; originY = 40;
-        } else if (cand.reason === 'cta') {
-          dir = 'hardIn'; intensity = 1.25; easing = 'linear'; originY = 35;
-        } else if (cand.reason === 'statistic') {
-          dir = 'hardIn'; intensity = 1.2; easing = 'linear'; originY = 40;
-        } else {
-          dir = 'in'; intensity = 1.15; easing = 'easeInOut'; originY = 35;
-        }
-
-        // RULE: never same direction twice in a row
-        if (dir === lastDir) {
-          if (dir === 'in') { dir = 'out'; intensity = 1.15; easing = 'easeOut'; }
-          else if (dir === 'hardIn') { dir = 'in'; intensity = 1.15; easing = 'easeIn'; }
-          else { dir = 'in'; intensity = 1.15; easing = 'easeInOut'; }
-        }
-
-        zooms.push({
-          startSec: zoomStart,
-          endSec: zoomEnd,
-          direction: dir,
-          intensity,
-          originX: 50,
-          originY,
-          easing,
-        });
-        lastDir = dir;
-      }
-      return zooms;
+      const selection=this._selectRequest;
+      button.disabled=true;button.textContent='Preparando 9:16…';
+      try {
+        const response=await fetch('/api/shorts/vertical',{method:'POST',headers:{'Content-Type':'application/json','X-Klipe-Vertical':'1'},
+          body:JSON.stringify({id:clip.id,revision:NLE.liveSync.revision})});
+        const data=await response.json();
+        if(!response.ok)throw Error(data.error||'Falha ao preparar a montagem');
+        if(!this._clips.includes(clip))return;
+        const ids=NLE.config._reels??=[];
+        if(!ids.includes(data.id))ids.push(data.id);
+        this._renderClipsList();
+        if(selection===this._selectRequest && !this._clipMode && !KlipeShortPane.isOpen() &&
+          document.getElementById('shorts-sidebar-main').classList.contains('open')){
+          await this._previewClip(clip.index);
+        }else NLE.showToast('Sequência 9:16 pronta em Shorts.');
+      }catch(e){NLE.showToast(e.message,true)}
+      finally{button.disabled=false;button.textContent='Salvar sequência 9:16'}
     },
 
-    _previewClip(index) {
+    async _previewClip(index) {
+      const request=this._selectRequest=(this._selectRequest||0)+1;
       if (this._clipMode && this._activeIndex===index) {
         document.getElementById("shorts-preview-iframe")?.contentWindow?.postMessage({type:"seek",frame:0},location.origin);
         return;
@@ -20051,12 +20386,21 @@ const NLE = {
       const clip = this._clips.find(c => c.index === index);
       if (!clip) return;
 
+      const vertical=this._vertical(clip);
+      if(vertical){
+        return KlipeShortPane.show(clip,vertical);
+      }
+      if(!KlipeShortPane.leave())return;
+      if(!clip._splitCaptions && !this._captions.length){
+        await this._loadCaptions();
+        if(request!==this._selectRequest||!this._clips.includes(clip)||!document.getElementById('shorts-sidebar-main').classList.contains('open'))return;
+      }
       // If switching clips while already in clip mode, sync current first
       if (this._clipMode && this._activeIndex != null && this._activeIndex !== index) {
         this._syncClipFromMainState();
       }
 
-      NLE.preview.p?.pause();
+      NLE.preview.pause();
       // Save main state on first entry into clip mode
       if (!this._clipMode) {
         const s = NLE.sm.getState();
@@ -20112,6 +20456,8 @@ const NLE = {
         if (clip._captionY !== undefined) s.captionY = clip._captionY;
       }
 
+      NLE.sm.state.captionX=clip._captionX??0;
+      NLE.sm.state.captionY=clip._captionY??0;
       this._activeIndex = index;
       this._clipMode = true;
 
@@ -20127,35 +20473,16 @@ const NLE = {
       let idCounter = 1;
       const mkId = () => 'sc-' + (idCounter++);
 
-      // Get clip-specific data or fall back to saved main state
+      // A fala acompanha a fonte. A composição é exclusiva deste formato.
       const legendas = savedState.tracks.filter(t=>t.type==='caption').flatMap(t=>t.clips);
-      const clipCaptions = (legendas.length ? legendas : this._captions).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
-      const clipTitles = clip.titleObjects || savedState.tracks.filter(t => t.type === 'title').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
-      const clipBrolls = clip.brollObjects || savedState.tracks.filter(t => t.type === 'broll').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
-      // Zooms: first try to inherit from main timeline, then auto-generate
-      if (!clip.zoomObjects) {
-        const mainZooms = savedState.tracks.filter(t => t.type === 'zoom').flatMap(t => t.clips)
-          .filter(z => z.endSec >clip.startSec && z.startSec < clip.endSec)
-          .map(z => ({
-            startSec: Math.max(clip.startSec, z.startSec),
-            endSec: Math.min(clip.endSec, z.endSec),
-            direction: z.direction || 'in',
-            intensity: z.intensity || 1.3,
-            originX: z.originX ?? 50, originY: z.originY ?? 40,
-            easing: z.easing || 'easeInOut',
-          }))
-          .filter(z => z.endSec - z.startSec >= 1.5); // drop tiny slivers
-        if (mainZooms.length > 0) {
-          clip.zoomObjects = mainZooms;
-          console.log('[Zooms] Inherited', mainZooms.length, 'from main timeline for clip', index);
-        } else {
-          clip.zoomObjects = this._generateZoomsForClip(clip, clipCaptions);
-          console.log('[Zooms] Auto-generated', clip.zoomObjects.length, 'for clip', index);
-        }
-      }
-      const clipZooms = clip.zoomObjects;
-      const clipMusic = clip.musicObjects || savedState.tracks.filter(t => t.type === 'music').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
-      const clipSfx = clip.sfxObjects || savedState.tracks.filter(t => t.type === 'sfx').flatMap(t => t.clips).filter(c => c.endSec >clip.startSec && c.startSec < clip.endSec);
+      const clipCaptions = (legendas.length ? legendas : this._captions)
+        .filter(c=>c.endSec>clip.startSec && c.startSec<clip.endSec).map(c=>{
+          const words=c.words?.filter(w=>w.end>clip.startSec && w.start<clip.endSec);
+          return {startSec:Math.max(c.startSec,clip.startSec),endSec:Math.min(c.endSec,clip.endSec),
+            text:words?.map(w=>w.text||w.word).join(' ').trim()||c.text};
+        });
+      const clipTitles=clip.titleObjects??[], clipBrolls=clip.brollObjects??[];
+      const clipZooms=clip.zoomObjects??[], clipMusic=clip.musicObjects??[], clipSfx=clip.sfxObjects??[];
 
       // Crop: todos os clips de outras tracks (music/sfx/titles/brolls/zooms) são
       // truncados ao range do short — evita blocos saindo além do vídeo no clip mode
@@ -20178,12 +20505,14 @@ const NLE = {
         // Video track — shows clip segment
         { id: 'track-video-1', type: 'video', name: 'Video', locked: false, muted: false, visible: true,
           clips: [{ id: mkId(), startSec: clip.startSec, endSec: clip.endSec, text: clip.topic || 'Clip', style: 'video',
-            src: savedState.tracks.find(t => t.type === 'video')?.clips[0]?.src }]
+            src: savedState.tracks.find(t => t.type === 'video')?.clips[0]?.src,
+            srcStart:clip.startSec, baseDurationSec:savedState.videoDuration,
+            peaks:savedState.tracks.find(t=>t.type==='video')?.clips[0]?.peaks }]
         },
         // Titles — cropped ao range do clip + posX/posY reset pra 9:16
         { id: 'track-titles-1', type: 'title', name: 'Títulos', locked: false, muted: false, visible: true,
           clips: clipTitles.map(t => { const c = cropToClip(t); return { ...c, id: mkId(), startSec: c.startSec, endSec: c.endSec, text: t.text || '', style: t.style || 'hero',
-            posX: t._shortsReset ? t.posX : 0, posY: t._shortsReset ? t.posY : 0, _shortsReset: true,
+            posX: t.posX ?? 0, posY: t.posY ?? 0, _shortsReset: true,
             scale: t.scale, opacity: t.opacity, behindPerson: t.behindPerson,
             fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
             font1: t.font1, font2: t.font2, font3: t.font3, color1: t.color1, color2: t.color2, color3: t.color3,
@@ -20206,7 +20535,7 @@ const NLE = {
         { id: 'track-captions-1', type: 'caption', name: 'Legendas', locked: false, muted: false, visible: true,
           clips: (() => {
             // If we already have saved split captions for this clip, use them
-            if (clip._splitCaptions && clip._splitCaptions.length > 0) {
+            if (Array.isArray(clip._splitCaptions)) {
               // Restore saved splits, merge any single-word segments
               const raw = clip._splitCaptions.map(c => {
                 const obj = { id: mkId(), startSec: c.startSec, endSec: c.endSec, text: c.text || '' };
@@ -20339,6 +20668,23 @@ const NLE = {
         },
       ];
 
+      const voice=tracks[0].clips[0];
+      if(!voice.peaks?.length)NLE.mediaLib.analyzeAudio(voice.src).then(a=>{
+        if(a&&NLE.sm.state.tracks===tracks){
+          voice.peaks=a.peaks;voice.baseDurationSec=a.duration;NLE.renderer.renderAll();
+        }
+      });
+      // O rascunho ajusta o centro do recorte antes de preparar a fonte.
+      const focus=document.createElement('label');
+      focus.style.cssText='display:flex;align-items:center;font-size:10px;gap:4px;margin-top:5px;color:#ccc';
+      focus.textContent='Enquadramento X';
+      const x=document.createElement('input');
+      x.type='range';x.min=0;x.max=100;x.step=.5;x.value=clip.faceX??50;x.style.width='90px';
+      x.oninput=()=>{clip.faceX=Number(x.value);this._updateClipInPlayer(clip)};
+      focus.append(x);
+      document.querySelectorAll('.ssm-info .vertical-focus').forEach(el=>el.remove());
+      focus.className='vertical-focus';
+      item?.querySelector('.ssm-info')?.append(focus);
       // Replace main state tracks with clip tracks
       NLE.sm.state.tracks = tracks;
       NLE.sm.state.videoDuration = clip.endSec; // keep full duration for player positioning
@@ -20351,6 +20697,8 @@ const NLE = {
       const clipDur = clip.endSec - clip.startSec;
       const fitZoom = Math.max(2, Math.min(100, (viewWidth / clipDur) * 0.9));
       NLE.sm.state.zoom = fitZoom;
+      document.getElementById('zoom-slider').value=fitZoom;
+      document.getElementById('zoom-val').textContent=Math.round(fitZoom)+' px/s';
       NLE.sm.state.scrollX = Math.max(0, clip.startSec * fitZoom - 20);
 
       // Rebuild timeline
@@ -20388,7 +20736,7 @@ const NLE = {
         const state=NLE.sm.getState();
         const tracks=type=>state.tracks.filter(t=>t.type===type).flatMap(t=>t.clips)
           .map(({peaks,...c})=>c);
-        const ajustes={titleObjects:tracks('title'), brollObjects:tracks('broll'),
+        const ajustes={verticalDraft:true,titleObjects:tracks('title'), brollObjects:tracks('broll'),
           zoomObjects:tracks('zoom'), _splitCaptions:tracks('caption'),
           musicObjects:tracks('music'), sfxObjects:tracks('sfx')};
         for (const key of Object.keys(state)) if (key.startsWith('caption')) ajustes['_'+key]=state[key];
@@ -21523,6 +21871,7 @@ const NLE = {
     },
 
     async renderAll() {
+      if (KlipeShortPane.blocked())return;
       if (this._clipMode) this.exitClipMode();
       const activeClips = this._clips.filter(c => !c._disabled);
       if (!activeClips.length) return NLE.showToast('Nenhum corte selecionado', true);
@@ -21532,7 +21881,7 @@ const NLE = {
       const opts = {
         revision: NLE.liveSync.revision,
         clips: activeClips.map(c => ({
-          index:c.index, startSec:c.startSec, endSec:c.endSec, topic:c.topic,
+          index:c.index, startSec:c.startSec, endSec:c.endSec, topic:c.topic, requireVertical:!!this._vertical(c),
           faceX:c.faceX, faceY:c.faceY, hookText:c.hookText, topText:c.topText,
           accentColor:NLE.sm.getState().accentColor,
         })),
@@ -21694,15 +22043,46 @@ setTimeout(() => { if (NLE.mediaLib && NLE.mediaLib.render) NLE.mediaLib.render(
 <link rel="stylesheet" href="/klipe-som.css">
 <script src="/klipe-som.js"></script>
 <link rel="stylesheet" href="/klipe-autoedit.css">
-<script src="/klipe-autoedit.js"></script>
+<script src="/klipe-autoedit.js?v=48"></script>
 <link rel="stylesheet" href="/klipe-higgsfield.css">
-<script src="/klipe-higgsfield.js"></script>
+<script src="/klipe-higgsfield.js?v=cor3"></script>
 <script src="/klipe-updates.js"></script>
 <link rel="stylesheet" href="/klipe-workspace.css">
 <link rel="stylesheet" href="/klipe-cortes.css">
 <script src="/klipe-cortes.js"></script>
-<script src="/klipe-workspace.js?v=shorts3"></script>
+<link rel="stylesheet" href="/klipe-color.css?v=color7">
+<script src="/klipe-color-track.js?v=color3"></script>
+<script src="/klipe-color-batch.js?v=color5"></script>
+<link rel="stylesheet" href="/klipe-lut-browser.css?v=2">
+<script src="/klipe-lut-browser.js?v=3"></script>
+<script src="/klipe-review-tools.js?v=65"></script>
+<script src="/klipe-color.js?v=65"></script>
+<link rel="stylesheet" href="/klipe-audio.css?v=19auto">
+<script src="/klipe-audio.js?v=66"></script>
+<script src="/klipe-resistencia.js?v=67"></script>
+<link rel="stylesheet" href="/klipe-fusion.css?v=48">
+<script src="/klipe-draft.js?v=63"></script>
+<script src="/vendor/gsap-3.13.min.js"></script>
+<script src="/klipe-motion.js?v=50"></script>
+<script src="/klipe-keys.js?v=48"></script>
+<script src="/klipe-stories.js?v=48"></script>
+<script src="/klipe-fusion.js?v=50"></script>
+<script src="/klipe-workspace.js?v=62"></script>
 <script src="/klipe-cena.js?v=16"></script>
 <script src="/klipe-curva.js"></script>
+<link rel="stylesheet" href="/klipe-edit.css?v=50">
+<script src="/klipe-edit.js?v=62"></script>
+<script src="/klipe-review.js?v=51"></script>
+<link rel="stylesheet" href="/klipe-multi.css?v=48">
+<script src="/klipe-multi.js?v=64"></script>
+<link rel="stylesheet" href="/klipe-delivery.css?v=48">
+<script src="/klipe-delivery.js?v=49"></script>
+<script src="/klipe-live.js?v=64"></script>
+<link rel="stylesheet" href="/klipe-estilos.css?v=26">
+<script src="/klipe-movimento.js?v=50"></script>
+<script src="/klipe-colecao.js?v=26"></script>
+<script src="/klipe-estilos.js?v=49"></script>
+<link rel="stylesheet" href="/klipe-shorts-pane.css?v=63">
+<script src="/klipe-shorts-pane.js?v=64"></script>
 </body>
 </html>

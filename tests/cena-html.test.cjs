@@ -28,6 +28,7 @@ test('Shaders exigem dois vídeos locais com tempos válidos',()=>{
 });
 test('Uma transição não pode ler outra pasta de projeto',async t=>{
   const fs=require('node:fs'),path=require('node:path');
+  fs.mkdirSync(path.join(__dirname,'../public/projects'),{recursive:true});
   const root=fs.mkdtempSync(path.join(__dirname,'../public/projects/qa-fx-'));
   const cfg=path.join(root,'edit_config.json');
   fs.writeFileSync(cfg,'{}');

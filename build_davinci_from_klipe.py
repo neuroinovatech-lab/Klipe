@@ -21,6 +21,7 @@ IMPORTANTE:
 """
 import sys, os, json, subprocess, sqlite3, struct, zstandard, time, shutil, requests, hashlib
 from pathlib import Path
+from motioncore.ffbin import ffmpeg, ffprobe
 
 # ======================================================================
 # CONFIG
@@ -60,7 +61,7 @@ def build_audio_stems(project_dir, cfg):
 
     # Voice: extract from main video
     print(f"  voice: extracting from {video_src.name}")
-    subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error",
+    subprocess.run([ffmpeg(),"-y","-hide_banner","-loglevel","error",
         "-i", str(video_src), "-vn", "-ar", str(SR), "-ac", "2",
         "-c:a", "pcm_s16le", str(voice_out)], check=True)
 
@@ -81,7 +82,7 @@ def build_audio_stems(project_dir, cfg):
     if sfx:
         mix_inputs = "".join(f"[s{i}]" for i in range(len(sfx)))
         sfx_filter = ";".join(sfx_filters) + f";{mix_inputs}amix=inputs={len(sfx)}:duration=longest:dropout_transition=0,apad=whole_dur={total_dur}[mix]"
-        subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error",
+        subprocess.run([ffmpeg(),"-y","-hide_banner","-loglevel","error",
             *sfx_inputs, "-filter_complex", sfx_filter, "-map", "[mix]",
             "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le",
             "-t", str(total_dur), str(sfx_out)], check=True)
@@ -97,7 +98,7 @@ def build_audio_stems(project_dir, cfg):
         dur = end - start
         src_start = m.get("srcStart", 0)
         # Probe source duration
-        probe = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration",
+        probe = subprocess.run([ffprobe(),"-v","error","-show_entries","format=duration",
             "-of","default=noprint_wrappers=1:nokey=1", str(src)], capture_output=True, text=True)
         src_dur = float(probe.stdout.strip()) if probe.stdout.strip() else dur
         need_loop = dur > (src_dur - src_start)
@@ -113,7 +114,7 @@ def build_audio_stems(project_dir, cfg):
 
         from tempfile import NamedTemporaryFile
         snippet = NamedTemporaryFile(suffix=".wav", delete=False).name
-        cmd = ["ffmpeg","-y","-hide_banner","-loglevel","error"]
+        cmd = [ffmpeg(),"-y","-hide_banner","-loglevel","error"]
         if need_loop: cmd += ["-stream_loop","-1"]
         cmd += ["-ss", str(src_start), "-i", str(src),
                 "-af", ",".join(af),
@@ -125,7 +126,7 @@ def build_audio_stems(project_dir, cfg):
         inputs = []
         for s in snippets: inputs += ["-i", s]
         fc = f"amix=inputs={len(snippets)}:duration=longest:dropout_transition=0,apad=whole_dur={total_dur}"
-        subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error",
+        subprocess.run([ffmpeg(),"-y","-hide_banner","-loglevel","error",
             *inputs, "-filter_complex", fc,
             "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le",
             "-t", str(total_dur), str(music_out)], check=True)
@@ -203,7 +204,7 @@ def render_overlays(project_dir, cfg, full_mov=None):
         s["start"] = max(0, s["start"])
         s["end"] = min(total_dur, s["end"])
         out = overlay_dir / f"overlay_{i:03d}.mov"
-        subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error",
+        subprocess.run([ffmpeg(),"-y","-hide_banner","-loglevel","error",
             "-ss", str(s["start"]), "-to", str(s["end"]), "-i", str(full_mov),
             "-c", "copy", str(out)], check=True)
         overlay_paths.append((out, s["start"]))
@@ -224,7 +225,7 @@ def render_brolls(project_dir, cfg, full_mov=None):
     out_paths = []
     for i, b in enumerate(brolls_cfg):
         out = broll_dir / f"brollT_{i:02d}_{Path(b['src']).stem}.mov"
-        subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error",
+        subprocess.run([ffmpeg(),"-y","-hide_banner","-loglevel","error",
             "-ss", str(b["startSec"]), "-to", str(b["endSec"]),
             "-i", str(full_mov), "-c", "copy", str(out)], check=True)
         out_paths.append((out, b["startSec"]))
@@ -254,7 +255,7 @@ def optimize_overlays(project_dir):
             sz_before = src.stat().st_size
             total_before += sz_before
             tmp = src.with_suffix(".tmp.mov")
-            cmd = ["ffmpeg","-y","-hide_banner","-loglevel","error",
+            cmd = [ffmpeg(),"-y","-hide_banner","-loglevel","error",
                    "-i", str(src),
                    "-c:v", "prores_ks", "-profile:v", "4",
                    "-vendor", "ap10", "-pix_fmt", "yuva444p10le",

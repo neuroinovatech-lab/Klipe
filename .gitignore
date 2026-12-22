@@ -35,6 +35,9 @@ klipe_settings.json
 
 # Midia e projetos de trabalho (grandes ou pessoais)
 public/projects/
+data/live-*.json
+public/modelos-glb/importados/
+public/klipe_lut_library/KLlib_Chroma_*.cube
 public/.config_backups/
 public/.posters/
 public/.previa/
@@ -46,6 +49,7 @@ output/
 renders/
 *.mp4
 *.mov
+!public/estilos-klipe/*.mp4
 *.mkv
 *.avi
 *.webm

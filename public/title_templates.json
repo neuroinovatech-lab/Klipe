@@ -1,1379 +1,1662 @@
 [
-  {
-    "nome": "Câmera acompanha",
-    "style": "cameraFollow",
-    "categoria": "Revelação",
-    "amostra": "o *klipe* monta o corte *sozinho*",
-    "padrao": true,
-    "opcoes": {
-      "acento": "gold",
-      "ar": "standard",
-      "borrao": "standard"
+ {
+  "nome": "Câmera acompanha",
+  "style": "cameraFollow",
+  "categoria": "Revelação",
+  "amostra": "o *klipe* monta o corte *sozinho*",
+  "padrao": true,
+  "opcoes": {
+   "acento": "gold",
+   "ar": "standard",
+   "borrao": "standard"
+  },
+  "intencao": "a câmera é quem se move — marque *assim* pra destacar"
+ },
+ {
+  "nome": "Split text",
+  "style": "kinetic",
+  "categoria": "Revelação",
+  "amostra": "CADA PALAVRA NO SEU TEMPO",
+  "padrao": true,
+  "intencao": "uma palavra por vez"
+ },
+ {
+  "nome": "Character reveal",
+  "style": "descending",
+  "categoria": "Revelação",
+  "amostra": "LETRA POR LETRA",
+  "padrao": true,
+  "intencao": "revela letra a letra"
+ },
+ {
+  "nome": "Kinetic type",
+  "style": "flash",
+  "categoria": "Revelação",
+  "amostra": "IMPACTO CURTO",
+  "padrao": true,
+  "intencao": "soco de uma palavra"
+ },
+ {
+  "nome": "Cut mask",
+  "style": "cutMask",
+  "categoria": "Revelação",
+  "amostra": "CORTE",
+  "padrao": true,
+  "intencao": "marca a virada"
+ },
+ {
+  "nome": "Hero",
+  "style": "hero",
+  "categoria": "Ênfase",
+  "amostra": "TÍTULO DE IMPACTO",
+  "padrao": true,
+  "intencao": "abre com peso"
+ },
+ {
+  "nome": "Hero âmbar",
+  "style": "hero",
+  "categoria": "Ênfase",
+  "amostra": "A LINHA QUE PESA",
+  "padrao": true,
+  "color": "#F59E0B",
+  "intencao": "abre com peso"
+ },
+ {
+  "nome": "Word highlight",
+  "style": "mixedSerif",
+  "categoria": "Ênfase",
+  "amostra": "a palavra que|IMPORTA",
+  "padrao": true,
+  "intencao": "destaca a palavra que importa"
+ },
+ {
+  "nome": "Lower third",
+  "style": "lower3rd",
+  "categoria": "Rótulo",
+  "amostra": "Rótulo com barra de accent",
+  "padrao": true,
+  "intencao": "apresenta quem fala"
+ },
+ {
+  "nome": "Ribbon",
+  "style": "ribbon",
+  "categoria": "Rótulo",
+  "amostra": "FAIXA HORIZONTAL",
+  "padrao": true,
+  "intencao": "faixa que atravessa"
+ },
+ {
+  "nome": "Counter",
+  "style": "counter",
+  "categoria": "Dado",
+  "amostra": "72% o que o número quer dizer",
+  "padrao": true,
+  "intencao": "joga o numero na cara"
+ },
+ {
+  "nome": "Counter âmbar",
+  "style": "counter",
+  "categoria": "Dado",
+  "amostra": "3,6s o que o número quer dizer",
+  "padrao": true,
+  "color": "#F59E0B",
+  "intencao": "joga o numero na cara"
+ },
+ {
+  "nome": "Quote",
+  "style": "quote",
+  "categoria": "Citação",
+  "amostra": "Uma frase entre aspas, em serifada",
+  "padrao": true,
+  "intencao": "da voz a uma frase"
+ },
+ {
+  "nome": "Paradox",
+  "style": "paradoxQuote",
+  "categoria": "Citação",
+  "amostra": "linha leve|LINHA FORTE|linha leve|LINHA FORTE",
+  "padrao": true,
+  "intencao": "opoe duas ideias"
+ },
+ {
+  "nome": "Letter eyebrow",
+  "style": "letterEyebrow",
+  "categoria": "Composto",
+  "amostra": "rótulo pequeno|LINHA PRINCIPAL|cauda em itálico",
+  "padrao": true,
+  "intencao": "prepara, diz, arremata"
+ },
+ {
+  "nome": "Compound blur",
+  "style": "compound2",
+  "categoria": "Composto",
+  "amostra": "primeira linha|SEGUNDA EM BLUR|terceira sobe",
+  "padrao": true,
+  "intencao": "tres tempos numa peca"
+ },
+ {
+  "nome": "Stacked reveal",
+  "style": "stackedReveal",
+  "categoria": "Composto",
+  "amostra": "PRIMEIRA|segunda|TERCEIRA",
+  "padrao": true,
+  "intencao": "empilha e revela"
+ },
+ {
+  "nome": "Slide reveal",
+  "style": "slideReveal",
+  "categoria": "Composto",
+  "amostra": "entra da esquerda|ENTRA DA DIREITA|e a terceira sobe",
+  "padrao": true,
+  "intencao": "entra pelos lados"
+ },
+ {
+  "nome": "Point list",
+  "style": "pointList",
+  "categoria": "Lista",
+  "amostra": "TÍTULO DA LISTA|Primeiro item|Segundo item|Terceiro item",
+  "padrao": true,
+  "intencao": "lista o que importa"
+ },
+ {
+  "nome": "Panel",
+  "style": "panel",
+  "categoria": "Lista",
+  "amostra": "Primeiro item|Segundo item|Terceiro item",
+  "padrao": true,
+  "intencao": "enumera itens"
+ },
+ {
+  "nome": "Live comments",
+  "style": "liveComments",
+  "categoria": "Tela cheia",
+  "amostra": "um comentário sobe|outro aparece|e mais um",
+  "padrao": true,
+  "intencao": "simula uma live"
+ },
+ {
+  "nome": "Word collapse",
+  "style": "wordCollapse",
+  "categoria": "Tela cheia",
+  "amostra": "PALAVRA|PALAVRA MAIOR|MENOR|COLAPSA",
+  "padrao": true,
+  "intencao": "cresce ate colapsar"
+ },
+ {
+  "nome": "Echo words",
+  "style": "echoWords",
+  "categoria": "Tela cheia",
+  "amostra": "primeira frase|segunda frase|terceira frase",
+  "padrao": true,
+  "intencao": "ecoa a ideia"
+ },
+ {
+  "nome": "Sensory storm",
+  "style": "sensoryStorm",
+  "categoria": "Tela cheia",
+  "amostra": "PALAVRA|PALAVRA|PALAVRA|PALAVRA|PALAVRA",
+  "padrao": true,
+  "intencao": "tempestade de palavras"
+ },
+ {
+  "nome": "Livre — em branco",
+  "style": "livre",
+  "categoria": "Montar do zero",
+  "amostra": "SEU TÍTULO",
+  "padrao": true,
+  "partes": [
+   {
+    "texto": "SEU TÍTULO",
+    "fonte": "Montserrat",
+    "tamanho": 110,
+    "cor": "#FFFFFF",
+    "peso": 800,
+    "entrada": "subir",
+    "atraso": 0,
+    "espaco": 0
+   }
+  ],
+  "intencao": "monta do zero"
+ },
+ {
+  "nome": "Livre — eyebrow",
+  "style": "livre",
+  "categoria": "Montar do zero",
+  "amostra": "LINHA PRINCIPAL",
+  "padrao": true,
+  "partes": [
+   {
+    "texto": "rótulo pequeno",
+    "fonte": "Montserrat",
+    "tamanho": 34,
+    "cor": "#A1A1AA",
+    "peso": 700,
+    "entrada": "descer",
+    "atraso": 0,
+    "espaco": 0
+   },
+   {
+    "texto": "LINHA PRINCIPAL",
+    "fonte": "BebasNeue",
+    "tamanho": 120,
+    "cor": "#FFFFFF",
+    "peso": 400,
+    "entrada": "escala",
+    "atraso": 5,
+    "espaco": 12
+   },
+   {
+    "texto": "cauda em itálico",
+    "fonte": "PlayfairDisplay",
+    "tamanho": 40,
+    "cor": "#06B6D4",
+    "peso": 400,
+    "entrada": "esquerda",
+    "atraso": 3,
+    "espaco": 10,
+    "italico": true
+   }
+  ],
+  "intencao": "monta do zero"
+ },
+ {
+  "nome": "Livre — pilha kinética",
+  "style": "livre",
+  "categoria": "Montar do zero",
+  "amostra": "CINCO CAMADAS",
+  "padrao": true,
+  "partes": [
+   {
+    "texto": "primeira linha",
+    "fonte": "Montserrat",
+    "tamanho": 38,
+    "cor": "#A1A1AA",
+    "peso": 700,
+    "entrada": "fade",
+    "atraso": 0,
+    "espaco": 0
+   },
+   {
+    "texto": "SEGUNDA",
+    "fonte": "BebasNeue",
+    "tamanho": 96,
+    "cor": "#FFFFFF",
+    "peso": 400,
+    "entrada": "esquerda",
+    "atraso": 3,
+    "espaco": 8
+   },
+   {
+    "texto": "TERCEIRA",
+    "fonte": "BebasNeue",
+    "tamanho": 96,
+    "cor": "#FFFFFF",
+    "peso": 400,
+    "entrada": "direita",
+    "atraso": 3,
+    "espaco": 0
+   },
+   {
+    "texto": "e a quarta em itálico",
+    "fonte": "PlayfairDisplay",
+    "tamanho": 42,
+    "cor": "#3B82F6",
+    "peso": 400,
+    "entrada": "subir",
+    "atraso": 5,
+    "espaco": 18,
+    "italico": true
+   },
+   {
+    "texto": "CINCO CAMADAS",
+    "fonte": "BebasNeue",
+    "tamanho": 150,
+    "cor": "#F59E0B",
+    "peso": 400,
+    "entrada": "estourar",
+    "atraso": 5,
+    "espaco": 6
+   }
+  ],
+  "intencao": "monta do zero"
+ },
+ {
+  "nome": "Grifo",
+  "style": "cena",
+  "categoria": "Ênfase",
+  "amostra": "A IDEIA CERTA",
+  "padrao": true,
+  "color": "#F5C518",
+  "intencao": "marca a frase como quem grifa",
+  "cena": {
+   "_": "Grifo. Caixa de destaque revela atras do titulo, tipo marcador. Texto vem de @titulo (a caixa Texto do painel); cor/fonte sao os ajustes do template.",
+   "duracao": 2,
+   "params": {
+    "titulo": "A IDEIA CERTA",
+    "linha1": "A IDEIA CERTA",
+    "linha2": "",
+    "cor": "#F5C518",
+    "fonte": "BebasNeue"
+   },
+   "camadas": [
+    {
+     "tipo": "retangulo",
+     "larg": "62%",
+     "alt": 130,
+     "raio": 16,
+     "cor": "@cor",
+     "escalaX": [
+      [
+       0.05,
+       0,
+       "outCubic"
+      ],
+      [
+       0.42,
+       1
+      ]
+     ]
     },
-    "intencao": "a câmera é quem se move — marque *assim* pra destacar"
-  },
-  {
-    "nome": "Split text",
-    "style": "kinetic",
-    "categoria": "Revelação",
-    "amostra": "CADA PALAVRA NO SEU TEMPO",
-    "padrao": true,
-    "intencao": "uma palavra por vez"
-  },
-  {
-    "nome": "Character reveal",
-    "style": "descending",
-    "categoria": "Revelação",
-    "amostra": "LETRA POR LETRA",
-    "padrao": true,
-    "intencao": "revela letra a letra"
-  },
-  {
-    "nome": "Kinetic type",
-    "style": "flash",
-    "categoria": "Revelação",
-    "amostra": "IMPACTO CURTO",
-    "padrao": true,
-    "intencao": "soco de uma palavra"
-  },
-  {
-    "nome": "Cut mask",
-    "style": "cutMask",
-    "categoria": "Revelação",
-    "amostra": "CORTE",
-    "padrao": true,
-    "intencao": "marca a virada"
-  },
-  {
-    "nome": "Hero",
-    "style": "hero",
-    "categoria": "Ênfase",
-    "amostra": "TÍTULO DE IMPACTO",
-    "padrao": true,
-    "intencao": "abre com peso"
-  },
-  {
-    "nome": "Hero âmbar",
-    "style": "hero",
-    "categoria": "Ênfase",
-    "amostra": "A LINHA QUE PESA",
-    "padrao": true,
-    "color": "#F59E0B",
-    "intencao": "abre com peso"
-  },
-  {
-    "nome": "Word highlight",
-    "style": "mixedSerif",
-    "categoria": "Ênfase",
-    "amostra": "a palavra que|IMPORTA",
-    "padrao": true,
-    "intencao": "destaca a palavra que importa"
-  },
-  {
-    "nome": "Lower third",
-    "style": "lower3rd",
-    "categoria": "Rótulo",
-    "amostra": "Rótulo com barra de accent",
-    "padrao": true,
-    "intencao": "apresenta quem fala"
-  },
-  {
-    "nome": "Ribbon",
-    "style": "ribbon",
-    "categoria": "Rótulo",
-    "amostra": "FAIXA HORIZONTAL",
-    "padrao": true,
-    "intencao": "faixa que atravessa"
-  },
-  {
-    "nome": "Counter",
-    "style": "counter",
-    "categoria": "Dado",
-    "amostra": "72% o que o número quer dizer",
-    "padrao": true,
-    "intencao": "joga o numero na cara"
-  },
-  {
-    "nome": "Counter âmbar",
-    "style": "counter",
-    "categoria": "Dado",
-    "amostra": "3,6s o que o número quer dizer",
-    "padrao": true,
-    "color": "#F59E0B",
-    "intencao": "joga o numero na cara"
-  },
-  {
-    "nome": "Quote",
-    "style": "quote",
-    "categoria": "Citação",
-    "amostra": "Uma frase entre aspas, em serifada",
-    "padrao": true,
-    "intencao": "da voz a uma frase"
-  },
-  {
-    "nome": "Paradox",
-    "style": "paradoxQuote",
-    "categoria": "Citação",
-    "amostra": "linha leve|LINHA FORTE|linha leve|LINHA FORTE",
-    "padrao": true,
-    "intencao": "opoe duas ideias"
-  },
-  {
-    "nome": "Letter eyebrow",
-    "style": "letterEyebrow",
-    "categoria": "Composto",
-    "amostra": "rótulo pequeno|LINHA PRINCIPAL|cauda em itálico",
-    "padrao": true,
-    "intencao": "prepara, diz, arremata"
-  },
-  {
-    "nome": "Compound blur",
-    "style": "compound2",
-    "categoria": "Composto",
-    "amostra": "primeira linha|SEGUNDA EM BLUR|terceira sobe",
-    "padrao": true,
-    "intencao": "tres tempos numa peca"
-  },
-  {
-    "nome": "Stacked reveal",
-    "style": "stackedReveal",
-    "categoria": "Composto",
-    "amostra": "PRIMEIRA|segunda|TERCEIRA",
-    "padrao": true,
-    "intencao": "empilha e revela"
-  },
-  {
-    "nome": "Slide reveal",
-    "style": "slideReveal",
-    "categoria": "Composto",
-    "amostra": "entra da esquerda|ENTRA DA DIREITA|e a terceira sobe",
-    "padrao": true,
-    "intencao": "entra pelos lados"
-  },
-  {
-    "nome": "Point list",
-    "style": "pointList",
-    "categoria": "Lista",
-    "amostra": "TÍTULO DA LISTA|Primeiro item|Segundo item|Terceiro item",
-    "padrao": true,
-    "intencao": "lista o que importa"
-  },
-  {
-    "nome": "Panel",
-    "style": "panel",
-    "categoria": "Lista",
-    "amostra": "Primeiro item|Segundo item|Terceiro item",
-    "padrao": true,
-    "intencao": "enumera itens"
-  },
-  {
-    "nome": "Live comments",
-    "style": "liveComments",
-    "categoria": "Tela cheia",
-    "amostra": "um comentário sobe|outro aparece|e mais um",
-    "padrao": true,
-    "intencao": "simula uma live"
-  },
-  {
-    "nome": "Word collapse",
-    "style": "wordCollapse",
-    "categoria": "Tela cheia",
-    "amostra": "PALAVRA|PALAVRA MAIOR|MENOR|COLAPSA",
-    "padrao": true,
-    "intencao": "cresce ate colapsar"
-  },
-  {
-    "nome": "Echo words",
-    "style": "echoWords",
-    "categoria": "Tela cheia",
-    "amostra": "primeira frase|segunda frase|terceira frase",
-    "padrao": true,
-    "intencao": "ecoa a ideia"
-  },
-  {
-    "nome": "Sensory storm",
-    "style": "sensoryStorm",
-    "categoria": "Tela cheia",
-    "amostra": "PALAVRA|PALAVRA|PALAVRA|PALAVRA|PALAVRA",
-    "padrao": true,
-    "intencao": "tempestade de palavras"
-  },
-  {
-    "nome": "Livre — em branco",
-    "style": "livre",
-    "categoria": "Montar do zero",
-    "amostra": "SEU TÍTULO",
-    "padrao": true,
-    "partes": [
-      {
-        "texto": "SEU TÍTULO",
-        "fonte": "Montserrat",
-        "tamanho": 110,
-        "cor": "#FFFFFF",
-        "peso": 800,
-        "entrada": "subir",
-        "atraso": 0,
-        "espaco": 0
-      }
-    ],
-    "intencao": "monta do zero"
-  },
-  {
-    "nome": "Livre — eyebrow",
-    "style": "livre",
-    "categoria": "Montar do zero",
-    "amostra": "LINHA PRINCIPAL",
-    "padrao": true,
-    "partes": [
-      {
-        "texto": "rótulo pequeno",
-        "fonte": "Montserrat",
-        "tamanho": 34,
-        "cor": "#A1A1AA",
-        "peso": 700,
-        "entrada": "descer",
-        "atraso": 0,
-        "espaco": 0
-      },
-      {
-        "texto": "LINHA PRINCIPAL",
-        "fonte": "BebasNeue",
-        "tamanho": 120,
-        "cor": "#FFFFFF",
-        "peso": 400,
-        "entrada": "escala",
-        "atraso": 5,
-        "espaco": 12
-      },
-      {
-        "texto": "cauda em itálico",
-        "fonte": "PlayfairDisplay",
-        "tamanho": 40,
-        "cor": "#06B6D4",
-        "peso": 400,
-        "entrada": "esquerda",
-        "atraso": 3,
-        "espaco": 10,
-        "italico": true
-      }
-    ],
-    "intencao": "monta do zero"
-  },
-  {
-    "nome": "Livre — pilha kinética",
-    "style": "livre",
-    "categoria": "Montar do zero",
-    "amostra": "CINCO CAMADAS",
-    "padrao": true,
-    "partes": [
-      {
-        "texto": "primeira linha",
-        "fonte": "Montserrat",
-        "tamanho": 38,
-        "cor": "#A1A1AA",
-        "peso": 700,
-        "entrada": "fade",
-        "atraso": 0,
-        "espaco": 0
-      },
-      {
-        "texto": "SEGUNDA",
-        "fonte": "BebasNeue",
-        "tamanho": 96,
-        "cor": "#FFFFFF",
-        "peso": 400,
-        "entrada": "esquerda",
-        "atraso": 3,
-        "espaco": 8
-      },
-      {
-        "texto": "TERCEIRA",
-        "fonte": "BebasNeue",
-        "tamanho": 96,
-        "cor": "#FFFFFF",
-        "peso": 400,
-        "entrada": "direita",
-        "atraso": 3,
-        "espaco": 0
-      },
-      {
-        "texto": "e a quarta em itálico",
-        "fonte": "PlayfairDisplay",
-        "tamanho": 42,
-        "cor": "#3B82F6",
-        "peso": 400,
-        "entrada": "subir",
-        "atraso": 5,
-        "espaco": 18,
-        "italico": true
-      },
-      {
-        "texto": "CINCO CAMADAS",
-        "fonte": "BebasNeue",
-        "tamanho": 150,
-        "cor": "#F59E0B",
-        "peso": 400,
-        "entrada": "estourar",
-        "atraso": 5,
-        "espaco": 6
-      }
-    ],
-    "intencao": "monta do zero"
-  },
-  {
-    "nome": "Grifo",
-    "style": "cena",
-    "categoria": "Ênfase",
-    "amostra": "A IDEIA CERTA",
-    "padrao": true,
-    "color": "#F5C518",
-    "intencao": "marca a frase como quem grifa",
-    "cena": {
-      "_": "Grifo. Caixa de destaque revela atras do titulo, tipo marcador. Texto vem de @titulo (a caixa Texto do painel); cor/fonte sao os ajustes do template.",
-      "duracao": 2,
-      "params": {
-        "titulo": "A IDEIA CERTA",
-        "linha1": "A IDEIA CERTA",
-        "linha2": "",
-        "cor": "#F5C518",
-        "fonte": "BebasNeue"
-      },
-      "camadas": [
-        {
-          "tipo": "retangulo",
-          "larg": "62%",
-          "alt": 130,
-          "raio": 16,
-          "cor": "@cor",
-          "escalaX": [
-            [
-              0.05,
-              0,
-              "outCubic"
-            ],
-            [
-              0.42,
-              1
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@titulo",
-          "fonte": "@fonte",
-          "peso": 400,
-          "tamanho": 84,
-          "cor": "#12121A",
-          "espacamento": 1,
-          "largura_max": "56%",
-          "opacidade": [
-            [
-              0.05,
-              0
-            ],
-            [
-              0.16,
-              1
-            ]
-          ],
-          "escala": [
-            [
-              0.05,
-              0.85,
-              "outBack"
-            ],
-            [
-              0.4,
-              1
-            ]
-          ]
-        }
+    {
+     "tipo": "texto",
+     "texto": "@titulo",
+     "fonte": "@fonte",
+     "peso": 400,
+     "tamanho": 84,
+     "cor": "#12121A",
+     "espacamento": 1,
+     "largura_max": "56%",
+     "opacidade": [
+      [
+       0.05,
+       0
+      ],
+      [
+       0.16,
+       1
       ]
-    }
-  },
-  {
-    "nome": "Assinatura final",
-    "style": "cena",
-    "categoria": "Tela cheia",
-    "amostra": "SUA MARCA\nconteúdo que fica",
-    "padrao": true,
-    "color": "#7C6BE8",
-    "intencao": "fecha o vídeo com a marca",
-    "cena": {
-      "_": "Assinatura final. Encerramento: marca grande, brilho atras, linha de acento e um subtitulo. @linha1 = marca, @linha2 = subtitulo (opcional).",
-      "duracao": 2.4,
-      "params": {
-        "titulo": "SUA MARCA",
-        "linha1": "SUA MARCA",
-        "linha2": "conteudo que fica",
-        "cor": "#7C6BE8",
-        "fonte": "Montserrat"
-      },
-      "camadas": [
-        {
-          "tipo": "elipse",
-          "raio": 260,
-          "cor": "@cor",
-          "blur": 70,
-          "opacidade": [
-            [
-              0,
-              0
-            ],
-            [
-              0.6,
-              0.3
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@linha1",
-          "fonte": "@fonte",
-          "peso": 800,
-          "tamanho": 108,
-          "cor": "#FFFFFF",
-          "espacamento": 1,
-          "largura_max": "80%",
-          "opacidade": [
-            [
-              0,
-              0
-            ],
-            [
-              0.2,
-              1
-            ]
-          ],
-          "escala": {
-            "mola": {
-              "damping": 13,
-              "stiffness": 170
-            },
-            "de": 0.7,
-            "para": 1,
-            "em": 0.05
-          }
-        },
-        {
-          "tipo": "retangulo",
-          "y": -90,
-          "alt": 5,
-          "raio": 3,
-          "cor": "@cor",
-          "larg": [
-            [
-              0.35,
-              0,
-              "outCubic"
-            ],
-            [
-              0.68,
-              190
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@linha2",
-          "fonte": "@fonte",
-          "peso": 500,
-          "tamanho": 30,
-          "cor": "@cor",
-          "espacamento": 5,
-          "y": -150,
-          "largura_max": "70%",
-          "opacidade": [
-            [
-              0.55,
-              0
-            ],
-            [
-              0.85,
-              1
-            ]
-          ]
-        }
+     ],
+     "escala": [
+      [
+       0.05,
+       0.85,
+       "outBack"
+      ],
+      [
+       0.4,
+       1
       ]
+     ]
     }
-  },
-  {
-    "nome": "Onda de partículas",
-    "style": "cena",
-    "categoria": "Revelação",
-    "amostra": "GRANDE IDEIA",
-    "padrao": true,
-    "color": "#06B6D4",
-    "intencao": "abre com uma onda de partículas",
-    "cena": {
-      "_": "Onda de particulas. Grade de quadradinhos entra em onda do centro pra fora (repetir + atraso), titulo aparece por cima quando a onda ja tomou o quadro.",
-      "duracao": 2.2,
-      "params": {
-        "titulo": "GRANDE IDEIA",
-        "linha1": "GRANDE IDEIA",
-        "linha2": "",
-        "cor": "#06B6D4",
-        "fonte": "Poppins"
-      },
-      "camadas": [
-        {
-          "tipo": "retangulo",
-          "larg": 12,
-          "alt": 12,
-          "raio": 3,
-          "cor": "@cor",
-          "opacidade": [
-            [
-              0,
-              0
-            ],
-            [
-              0.14,
-              0.55
-            ]
-          ],
-          "escala": [
-            [
-              0,
-              0,
-              "outBack"
-            ],
-            [
-              0.14,
-              1
-            ]
-          ],
-          "repetir": {
-            "cols": 11,
-            "linhas": 7,
-            "espX": 80,
-            "espY": 80,
-            "atraso": 0.016,
-            "ordem": "centro"
-          }
-        },
-        {
-          "tipo": "texto",
-          "texto": "@titulo",
-          "fonte": "@fonte",
-          "peso": 800,
-          "tamanho": 100,
-          "cor": "#FFFFFF",
-          "espacamento": 1,
-          "largura_max": "80%",
-          "opacidade": [
-            [
-              0.75,
-              0
-            ],
-            [
-              1.05,
-              1
-            ]
-          ],
-          "escala": [
-            [
-              0.75,
-              0.8,
-              "outBack"
-            ],
-            [
-              1.15,
-              1
-            ]
-          ]
-        }
-      ]
-    }
-  },
-  {
-    "nome": "Ordem do Caos",
-    "style": "cena",
-    "categoria": "Revelação",
-    "amostra": "e a resposta é que sim",
-    "padrao": true,
-    "color": "#3FC7B8",
-    "intencao": "grade vibra em caos e se organiza num instante — pro momento em que a bagunça vira sentido",
-    "cena": {
-      "_": "Grade dupla (repetir): camada A vibra em ruido (caos, cinza morto) e desaparece; camada B nasce fixa (ordem, cor viva) com pop outBack. Mesmo atraso+ordem:centro nas duas -> a virada se propaga do centro pra fora, cada quadrado troca de estado no mesmo instante em que o vizinho. Texto entra depois que a grade assenta.",
-      "duracao": 3.4,
-      "params": {
-        "titulo": "E A RESPOSTA É QUE SIM",
-        "linha1": "E A RESPOSTA",
-        "linha2": "É QUE SIM",
-        "corCaos": "#7A6350",
-        "corOrdem": "#3FC7B8",
-        "fonte": "Poppins"
-      },
-      "camadas": [
-        {
-          "tipo": "retangulo",
-          "larg": 9,
-          "alt": 9,
-          "raio": 1,
-          "cor": "@corCaos",
-          "x": {
-            "ruido": {
-              "escala": 0.03,
-              "amp": 13,
-              "semente": 2
-            }
-          },
-          "y": {
-            "ruido": {
-              "escala": 0.028,
-              "amp": 9,
-              "semente": 5
-            }
-          },
-          "escala": {
-            "ruido": {
-              "escala": 0.05,
-              "amp": 0.22,
-              "base": 0.82,
-              "semente": 13
-            }
-          },
-          "opacidade": [
-            [
-              0,
-              0.85
-            ],
-            [
-              1.3,
-              0.85,
-              "inCubic"
-            ],
-            [
-              1.56,
-              0
-            ]
-          ],
-          "repetir": {
-            "cols": 13,
-            "linhas": 8,
-            "espX": 66,
-            "espY": 60,
-            "atraso": 0.0045,
-            "ordem": "centro"
-          }
-        },
-        {
-          "tipo": "retangulo",
-          "larg": 9,
-          "alt": 9,
-          "raio": 4,
-          "cor": "@corOrdem",
-          "x": {
-            "ruido": {
-              "escala": 0.01,
-              "amp": 3,
-              "semente": 21
-            }
-          },
-          "y": {
-            "ruido": {
-              "escala": 0.009,
-              "amp": 2,
-              "semente": 34
-            }
-          },
-          "opacidade": [
-            [
-              1.3,
-              0
-            ],
-            [
-              1.5,
-              1
-            ]
-          ],
-          "escala": [
-            [
-              1.3,
-              0.3,
-              "outBack"
-            ],
-            [
-              1.62,
-              1
-            ]
-          ],
-          "repetir": {
-            "cols": 13,
-            "linhas": 8,
-            "espX": 66,
-            "espY": 60,
-            "atraso": 0.0045,
-            "ordem": "centro"
-          }
-        },
-        {
-          "tipo": "texto",
-          "texto": "@titulo",
-          "fonte": "@fonte",
-          "peso": 800,
-          "tamanho": 92,
-          "cor": "#FFFFFF",
-          "espacamento": 1,
-          "largura_max": "78%",
-          "sombra": [
-            {
-              "x": 0,
-              "y": 6,
-              "blur": 22,
-              "cor": "rgba(0,0,0,0.55)"
-            }
-          ],
-          "opacidade": [
-            [
-              2.15,
-              0
-            ],
-            [
-              2.45,
-              1
-            ]
-          ],
-          "escala": [
-            [
-              2.15,
-              0.82,
-              "outBack"
-            ],
-            [
-              2.45,
-              1
-            ]
-          ]
-        }
-      ]
-    }
-  },
-  {
-    "nome": "Legenda bicolor",
-    "style": "cena",
-    "categoria": "Serifa laranja",
-    "amostra": "A escola foi\npensada para",
-    "color": "#E19E18",
-    "intencao": "legenda em duas linhas: a de cima conduz, a de baixo é a que fica",
-    "cena": {
-      "_": "Legenda bicolor (estilo serifa-laranja). Texto em duas linhas: @linha1 = cima, Gilroy 800 branca, sobe 22 px; @linha2 = baixo, Playfair itálica laranja, nasce borrada e entra em foco em 0,30 s subindo 12 px, 0,40 s depois. Some de uma vez no fim do clipe.",
-      "duracao": 1.6,
-      "params": {
-        "titulo": "A escola foi\npensada para",
-        "linha1": "A escola foi",
-        "linha2": "pensada para",
-        "cor": "#E19E18"
-      },
-      "camadas": [
-        {
-          "tipo": "texto",
-          "texto": "@linha1",
-          "fonte": "Gilroy",
-          "peso": 800,
-          "cor": "#FFFFFF",
-          "tamanho": 59.52,
-          "espacamento": 2.27,
-          "sombra": [
-            {
-              "x": 0,
-              "y": 3,
-              "blur": 8,
-              "cor": "rgba(0,0,0,0.55)"
-            }
-          ],
-          "largura_max": "90%",
-          "y": [
-            [
-              0,
-              -295,
-              "outCubic"
-            ],
-            [
-              0.1,
-              -273
-            ]
-          ],
-          "opacidade": [
-            [
-              0,
-              0,
-              "linear"
-            ],
-            [
-              0.07,
-              1
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@linha2",
-          "fonte": "PlayfairDisplay",
-          "peso": 700,
-          "italico": true,
-          "tamanho": 92.61,
-          "espacamento": -0.9,
-          "largura_max": "92%",
-          "y": [
-            [
-              0.4,
-              -334,
-              "outCubic"
-            ],
-            [
-              0.7,
-              -322
-            ]
-          ],
-          "cor": "rgba(0,0,0,0)",
-          "sombra": [
-            {
-              "x": 0,
-              "y": 0,
-              "blur": 18,
-              "cor": "@cor"
-            }
-          ],
-          "opacidade": [
-            [
-              0.4,
-              0,
-              "linear"
-            ],
-            [
-              0.505,
-              0.85,
-              "linear"
-            ],
-            [
-              0.7,
-              0
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@linha2",
-          "fonte": "PlayfairDisplay",
-          "peso": 700,
-          "italico": true,
-          "tamanho": 92.61,
-          "espacamento": -0.9,
-          "largura_max": "92%",
-          "y": [
-            [
-              0.4,
-              -334,
-              "outCubic"
-            ],
-            [
-              0.7,
-              -322
-            ]
-          ],
-          "cor": "@cor",
-          "sombra": [
-            {
-              "x": 0,
-              "y": 0,
-              "blur": 22,
-              "cor": "rgba(235,135,10,0.45)"
-            },
-            {
-              "x": 0,
-              "y": 5,
-              "blur": 10,
-              "cor": "rgba(0,0,0,0.45)"
-            }
-          ],
-          "opacidade": [
-            [
-              0.47500000000000003,
-              0,
-              "linear"
-            ],
-            [
-              0.7,
-              1
-            ]
-          ]
-        }
-      ]
-    }
-  },
-  {
-    "nome": "Destaque laranja",
-    "style": "cena",
-    "categoria": "Serifa laranja",
-    "amostra": "A média não\nexiste",
-    "color": "#E19E18",
-    "intencao": "a palavra que importa, grande, no lugar da linha de baixo",
-    "cena": {
-      "_": "Destaque laranja (estilo serifa-laranja). @linha1 = linha de cima igual à da legenda; @linha2 = a palavra grande, Playfair itálica laranja 235 px com brilho forte, entra em foco rápido (0,13 s) 0,35 s depois. Use uma palavra só na segunda linha.",
-      "duracao": 1.8,
-      "params": {
-        "titulo": "A média não\nexiste",
-        "linha1": "A média não",
-        "linha2": "existe",
-        "cor": "#E19E18"
-      },
-      "camadas": [
-        {
-          "tipo": "texto",
-          "texto": "@linha2",
-          "fonte": "PlayfairDisplay",
-          "peso": 700,
-          "italico": true,
-          "tamanho": 234.64,
-          "espacamento": -0.6,
-          "largura_max": "92%",
-          "y": -333,
-          "cor": "rgba(0,0,0,0)",
-          "sombra": [
-            {
-              "x": 0,
-              "y": 0,
-              "blur": 30,
-              "cor": "@cor"
-            }
-          ],
-          "opacidade": [
-            [
-              0.35,
-              0,
-              "linear"
-            ],
-            [
-              0.39549999999999996,
-              0.85,
-              "linear"
-            ],
-            [
-              0.48,
-              0
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@linha2",
-          "fonte": "PlayfairDisplay",
-          "peso": 700,
-          "italico": true,
-          "tamanho": 234.64,
-          "espacamento": -0.6,
-          "largura_max": "92%",
-          "y": -333,
-          "cor": "@cor",
-          "sombra": [
-            {
-              "x": 0,
-              "y": 0,
-              "blur": 34,
-              "cor": "rgba(240,140,0,0.70)"
-            },
-            {
-              "x": 0,
-              "y": 8,
-              "blur": 16,
-              "cor": "rgba(0,0,0,0.45)"
-            }
-          ],
-          "opacidade": [
-            [
-              0.38249999999999995,
-              0,
-              "linear"
-            ],
-            [
-              0.48,
-              1
-            ]
-          ]
-        },
-        {
-          "tipo": "texto",
-          "texto": "@linha1",
-          "fonte": "Gilroy",
-          "peso": 800,
-          "cor": "#FFFFFF",
-          "tamanho": 59.52,
-          "espacamento": 2.27,
-          "sombra": [
-            {
-              "x": 0,
-              "y": 3,
-              "blur": 8,
-              "cor": "rgba(0,0,0,0.55)"
-            }
-          ],
-          "largura_max": "90%",
-          "y": [
-            [
-              0,
-              -295,
-              "outCubic"
-            ],
-            [
-              0.1,
-              -273
-            ]
-          ],
-          "opacidade": [
-            [
-              0,
-              0,
-              "linear"
-            ],
-            [
-              0.07,
-              1
-            ]
-          ]
-        }
-      ]
-    }
-  },
-  {
-    "nome": "Flash de luz laranja",
-    "style": "cena",
-    "categoria": "Serifa laranja",
-    "amostra": "",
-    "intencao": "troca de lugar: o corte acontece escondido no pico da luz",
-    "cena": {
-      "_": "Flash de luz laranja (estilo serifa-laranja). 0,36 s: nasce no canto de baixo à esquerda, o quadro inteiro fica laranja e uma faixa creme assenta à direita. Ponha o clipe começando 0,18 s antes do corte, numa trilha ABAIXO da legenda. Feito para 9:16.",
-      "duracao": 0.36,
-      "params": {},
-      "camadas": [
-        {
-          "tipo": "retangulo",
-          "larg": "100%",
-          "alt": "100%",
-          "cor": {
-            "tipo": "linear",
-            "de": [
-              -540,
-              0
-            ],
-            "para": [
-              -220,
-              0
-            ],
-            "cores": [
-              "rgba(225,105,20,0.15)",
-              "rgba(235,120,30,1)"
-            ]
-          },
-          "opacidade": [
-            [
-              0,
-              0,
-              "linear"
-            ],
-            [
-              0.044,
-              0.1,
-              "linear"
-            ],
-            [
-              0.089,
-              0.25,
-              "linear"
-            ],
-            [
-              0.133,
-              0.55,
-              "linear"
-            ],
-            [
-              0.177,
-              0.88,
-              "linear"
-            ],
-            [
-              0.222,
-              0.88,
-              "linear"
-            ],
-            [
-              0.266,
-              0.86,
-              "linear"
-            ],
-            [
-              0.311,
-              0.8,
-              "linear"
-            ],
-            [
-              0.355,
-              0.74,
-              "linear"
-            ]
-          ],
-          "inicio": 0,
-          "fim": 0.355
-        },
-        {
-          "tipo": "elipse",
-          "raio": 500,
-          "cor": {
-            "tipo": "radial",
-            "raio": 500,
-            "paradas": [
-              0,
-              0.35,
-              0.68,
-              1
-            ],
-            "cores": [
-              "rgba(255,250,238,1)",
-              "rgba(255,226,170,0.96)",
-              "rgba(250,150,50,0.6)",
-              "rgba(240,110,20,0)"
-            ]
-          },
-          "x": [
-            [
-              0,
-              -475.2,
-              "linear"
-            ],
-            [
-              0.044,
-              -432,
-              "linear"
-            ],
-            [
-              0.089,
-              -388.8,
-              "linear"
-            ],
-            [
-              0.133,
-              -270,
-              "linear"
-            ],
-            [
-              0.177,
-              172.8,
-              "linear"
-            ],
-            [
-              0.222,
-              302.4,
-              "linear"
-            ],
-            [
-              0.266,
-              334.8,
-              "linear"
-            ],
-            [
-              0.311,
-              367.2,
-              "linear"
-            ],
-            [
-              0.355,
-              388.8,
-              "linear"
-            ]
-          ],
-          "y": [
-            [
-              0,
-              -921.6,
-              "linear"
-            ],
-            [
-              0.044,
-              -864,
-              "linear"
-            ],
-            [
-              0.089,
-              -768,
-              "linear"
-            ],
-            [
-              0.133,
-              -576,
-              "linear"
-            ],
-            [
-              0.177,
-              96,
-              "linear"
-            ],
-            [
-              0.222,
-              192,
-              "linear"
-            ],
-            [
-              0.266,
-              192,
-              "linear"
-            ],
-            [
-              0.311,
-              192,
-              "linear"
-            ],
-            [
-              0.355,
-              192,
-              "linear"
-            ]
-          ],
-          "escalaX": [
-            [
-              0,
-              0.3,
-              "linear"
-            ],
-            [
-              0.044,
-              0.6,
-              "linear"
-            ],
-            [
-              0.089,
-              0.95,
-              "linear"
-            ],
-            [
-              0.133,
-              1.4,
-              "linear"
-            ],
-            [
-              0.177,
-              1,
-              "linear"
-            ],
-            [
-              0.222,
-              1,
-              "linear"
-            ],
-            [
-              0.266,
-              0.98,
-              "linear"
-            ],
-            [
-              0.311,
-              0.95,
-              "linear"
-            ],
-            [
-              0.355,
-              0.92,
-              "linear"
-            ]
-          ],
-          "escalaY": [
-            [
-              0,
-              0.3,
-              "linear"
-            ],
-            [
-              0.044,
-              0.6,
-              "linear"
-            ],
-            [
-              0.089,
-              0.95,
-              "linear"
-            ],
-            [
-              0.133,
-              1.8,
-              "linear"
-            ],
-            [
-              0.177,
-              4.2,
-              "linear"
-            ],
-            [
-              0.222,
-              4.2,
-              "linear"
-            ],
-            [
-              0.266,
-              4.2,
-              "linear"
-            ],
-            [
-              0.311,
-              4.2,
-              "linear"
-            ],
-            [
-              0.355,
-              4.2,
-              "linear"
-            ]
-          ],
-          "opacidade": [
-            [
-              0,
-              0,
-              "linear"
-            ],
-            [
-              0.044,
-              0.6,
-              "linear"
-            ],
-            [
-              0.089,
-              0.85,
-              "linear"
-            ],
-            [
-              0.133,
-              1,
-              "linear"
-            ],
-            [
-              0.177,
-              1,
-              "linear"
-            ],
-            [
-              0.222,
-              1,
-              "linear"
-            ],
-            [
-              0.266,
-              1,
-              "linear"
-            ],
-            [
-              0.311,
-              0.92,
-              "linear"
-            ],
-            [
-              0.355,
-              0.85,
-              "linear"
-            ]
-          ],
-          "inicio": 0,
-          "fim": 0.355
-        }
-      ]
-    }
+   ]
   }
+ },
+ {
+  "nome": "Assinatura final",
+  "style": "cena",
+  "categoria": "Tela cheia",
+  "amostra": "SUA MARCA\nconteúdo que fica",
+  "padrao": true,
+  "color": "#7C6BE8",
+  "intencao": "fecha o vídeo com a marca",
+  "cena": {
+   "_": "Assinatura final. Encerramento: marca grande, brilho atras, linha de acento e um subtitulo. @linha1 = marca, @linha2 = subtitulo (opcional).",
+   "duracao": 2.4,
+   "params": {
+    "titulo": "SUA MARCA",
+    "linha1": "SUA MARCA",
+    "linha2": "conteudo que fica",
+    "cor": "#7C6BE8",
+    "fonte": "Montserrat"
+   },
+   "camadas": [
+    {
+     "tipo": "elipse",
+     "raio": 260,
+     "cor": "@cor",
+     "blur": 70,
+     "opacidade": [
+      [
+       0,
+       0
+      ],
+      [
+       0.6,
+       0.3
+      ]
+     ]
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha1",
+     "fonte": "@fonte",
+     "peso": 800,
+     "tamanho": 108,
+     "cor": "#FFFFFF",
+     "espacamento": 1,
+     "largura_max": "80%",
+     "opacidade": [
+      [
+       0,
+       0
+      ],
+      [
+       0.2,
+       1
+      ]
+     ],
+     "escala": {
+      "mola": {
+       "damping": 13,
+       "stiffness": 170
+      },
+      "de": 0.7,
+      "para": 1,
+      "em": 0.05
+     }
+    },
+    {
+     "tipo": "retangulo",
+     "y": -90,
+     "alt": 5,
+     "raio": 3,
+     "cor": "@cor",
+     "larg": [
+      [
+       0.35,
+       0,
+       "outCubic"
+      ],
+      [
+       0.68,
+       190
+      ]
+     ]
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "@fonte",
+     "peso": 500,
+     "tamanho": 30,
+     "cor": "@cor",
+     "espacamento": 5,
+     "y": -150,
+     "largura_max": "70%",
+     "opacidade": [
+      [
+       0.55,
+       0
+      ],
+      [
+       0.85,
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "nome": "Onda de partículas",
+  "style": "cena",
+  "categoria": "Revelação",
+  "amostra": "GRANDE IDEIA",
+  "padrao": true,
+  "color": "#06B6D4",
+  "intencao": "abre com uma onda de partículas",
+  "cena": {
+   "_": "Onda de particulas. Grade de quadradinhos entra em onda do centro pra fora (repetir + atraso), titulo aparece por cima quando a onda ja tomou o quadro.",
+   "duracao": 2.2,
+   "params": {
+    "titulo": "GRANDE IDEIA",
+    "linha1": "GRANDE IDEIA",
+    "linha2": "",
+    "cor": "#06B6D4",
+    "fonte": "Poppins"
+   },
+   "camadas": [
+    {
+     "tipo": "retangulo",
+     "larg": 12,
+     "alt": 12,
+     "raio": 3,
+     "cor": "@cor",
+     "opacidade": [
+      [
+       0,
+       0
+      ],
+      [
+       0.14,
+       0.55
+      ]
+     ],
+     "escala": [
+      [
+       0,
+       0,
+       "outBack"
+      ],
+      [
+       0.14,
+       1
+      ]
+     ],
+     "repetir": {
+      "cols": 11,
+      "linhas": 7,
+      "espX": 80,
+      "espY": 80,
+      "atraso": 0.016,
+      "ordem": "centro"
+     }
+    },
+    {
+     "tipo": "texto",
+     "texto": "@titulo",
+     "fonte": "@fonte",
+     "peso": 800,
+     "tamanho": 100,
+     "cor": "#FFFFFF",
+     "espacamento": 1,
+     "largura_max": "80%",
+     "opacidade": [
+      [
+       0.75,
+       0
+      ],
+      [
+       1.05,
+       1
+      ]
+     ],
+     "escala": [
+      [
+       0.75,
+       0.8,
+       "outBack"
+      ],
+      [
+       1.15,
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "nome": "Ordem do Caos",
+  "style": "cena",
+  "categoria": "Revelação",
+  "amostra": "e a resposta é que sim",
+  "padrao": true,
+  "color": "#3FC7B8",
+  "intencao": "grade vibra em caos e se organiza num instante — pro momento em que a bagunça vira sentido",
+  "cena": {
+   "_": "Grade dupla (repetir): camada A vibra em ruido (caos, cinza morto) e desaparece; camada B nasce fixa (ordem, cor viva) com pop outBack. Mesmo atraso+ordem:centro nas duas -> a virada se propaga do centro pra fora, cada quadrado troca de estado no mesmo instante em que o vizinho. Texto entra depois que a grade assenta.",
+   "duracao": 3.4,
+   "params": {
+    "titulo": "E A RESPOSTA É QUE SIM",
+    "linha1": "E A RESPOSTA",
+    "linha2": "É QUE SIM",
+    "corCaos": "#7A6350",
+    "corOrdem": "#3FC7B8",
+    "fonte": "Poppins"
+   },
+   "camadas": [
+    {
+     "tipo": "retangulo",
+     "larg": 9,
+     "alt": 9,
+     "raio": 1,
+     "cor": "@corCaos",
+     "x": {
+      "ruido": {
+       "escala": 0.03,
+       "amp": 13,
+       "semente": 2
+      }
+     },
+     "y": {
+      "ruido": {
+       "escala": 0.028,
+       "amp": 9,
+       "semente": 5
+      }
+     },
+     "escala": {
+      "ruido": {
+       "escala": 0.05,
+       "amp": 0.22,
+       "base": 0.82,
+       "semente": 13
+      }
+     },
+     "opacidade": [
+      [
+       0,
+       0.85
+      ],
+      [
+       1.3,
+       0.85,
+       "inCubic"
+      ],
+      [
+       1.56,
+       0
+      ]
+     ],
+     "repetir": {
+      "cols": 13,
+      "linhas": 8,
+      "espX": 66,
+      "espY": 60,
+      "atraso": 0.0045,
+      "ordem": "centro"
+     }
+    },
+    {
+     "tipo": "retangulo",
+     "larg": 9,
+     "alt": 9,
+     "raio": 4,
+     "cor": "@corOrdem",
+     "x": {
+      "ruido": {
+       "escala": 0.01,
+       "amp": 3,
+       "semente": 21
+      }
+     },
+     "y": {
+      "ruido": {
+       "escala": 0.009,
+       "amp": 2,
+       "semente": 34
+      }
+     },
+     "opacidade": [
+      [
+       1.3,
+       0
+      ],
+      [
+       1.5,
+       1
+      ]
+     ],
+     "escala": [
+      [
+       1.3,
+       0.3,
+       "outBack"
+      ],
+      [
+       1.62,
+       1
+      ]
+     ],
+     "repetir": {
+      "cols": 13,
+      "linhas": 8,
+      "espX": 66,
+      "espY": 60,
+      "atraso": 0.0045,
+      "ordem": "centro"
+     }
+    },
+    {
+     "tipo": "texto",
+     "texto": "@titulo",
+     "fonte": "@fonte",
+     "peso": 800,
+     "tamanho": 92,
+     "cor": "#FFFFFF",
+     "espacamento": 1,
+     "largura_max": "78%",
+     "sombra": [
+      {
+       "x": 0,
+       "y": 6,
+       "blur": 22,
+       "cor": "rgba(0,0,0,0.55)"
+      }
+     ],
+     "opacidade": [
+      [
+       2.15,
+       0
+      ],
+      [
+       2.45,
+       1
+      ]
+     ],
+     "escala": [
+      [
+       2.15,
+       0.82,
+       "outBack"
+      ],
+      [
+       2.45,
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "nome": "Legenda bicolor",
+  "style": "cena",
+  "categoria": "Serifa laranja",
+  "amostra": "A escola foi\npensada para",
+  "color": "#E19E18",
+  "intencao": "legenda em duas linhas: a de cima conduz, a de baixo é a que fica",
+  "cena": {
+   "_": "Legenda bicolor (estilo serifa-laranja). Texto em duas linhas: @linha1 = cima, Gilroy 800 branca, sobe 22 px; @linha2 = baixo, Playfair itálica laranja, nasce borrada e entra em foco em 0,30 s subindo 12 px, 0,40 s depois. Some de uma vez no fim do clipe.",
+   "duracao": 1.6,
+   "params": {
+    "titulo": "A escola foi\npensada para",
+    "linha1": "A escola foi",
+    "linha2": "pensada para",
+    "cor": "#E19E18"
+   },
+   "camadas": [
+    {
+     "tipo": "texto",
+     "texto": "@linha1",
+     "fonte": "Gilroy",
+     "peso": 800,
+     "cor": "#FFFFFF",
+     "tamanho": 59.52,
+     "espacamento": 2.27,
+     "sombra": [
+      {
+       "x": 0,
+       "y": 3,
+       "blur": 8,
+       "cor": "rgba(0,0,0,0.55)"
+      }
+     ],
+     "largura_max": "90%",
+     "y": [
+      [
+       0,
+       -295,
+       "outCubic"
+      ],
+      [
+       0.1,
+       -273
+      ]
+     ],
+     "opacidade": [
+      [
+       0,
+       0,
+       "linear"
+      ],
+      [
+       0.07,
+       1
+      ]
+     ]
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "PlayfairDisplay",
+     "peso": 700,
+     "italico": true,
+     "tamanho": 92.61,
+     "espacamento": -0.9,
+     "largura_max": "92%",
+     "y": [
+      [
+       0.4,
+       -334,
+       "outCubic"
+      ],
+      [
+       0.7,
+       -322
+      ]
+     ],
+     "cor": "rgba(0,0,0,0)",
+     "sombra": [
+      {
+       "x": 0,
+       "y": 0,
+       "blur": 18,
+       "cor": "@cor"
+      }
+     ],
+     "opacidade": [
+      [
+       0.4,
+       0,
+       "linear"
+      ],
+      [
+       0.505,
+       0.85,
+       "linear"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ]
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "PlayfairDisplay",
+     "peso": 700,
+     "italico": true,
+     "tamanho": 92.61,
+     "espacamento": -0.9,
+     "largura_max": "92%",
+     "y": [
+      [
+       0.4,
+       -334,
+       "outCubic"
+      ],
+      [
+       0.7,
+       -322
+      ]
+     ],
+     "cor": "@cor",
+     "sombra": [
+      {
+       "x": 0,
+       "y": 0,
+       "blur": 22,
+       "cor": "rgba(235,135,10,0.45)"
+      },
+      {
+       "x": 0,
+       "y": 5,
+       "blur": 10,
+       "cor": "rgba(0,0,0,0.45)"
+      }
+     ],
+     "opacidade": [
+      [
+       0.47500000000000003,
+       0,
+       "linear"
+      ],
+      [
+       0.7,
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "nome": "Destaque laranja",
+  "style": "cena",
+  "categoria": "Serifa laranja",
+  "amostra": "A média não\nexiste",
+  "color": "#E19E18",
+  "intencao": "a palavra que importa, grande, no lugar da linha de baixo",
+  "cena": {
+   "_": "Destaque laranja (estilo serifa-laranja). @linha1 = linha de cima igual à da legenda; @linha2 = a palavra grande, Playfair itálica laranja 235 px com brilho forte, entra em foco rápido (0,13 s) 0,35 s depois. Use uma palavra só na segunda linha.",
+   "duracao": 1.8,
+   "params": {
+    "titulo": "A média não\nexiste",
+    "linha1": "A média não",
+    "linha2": "existe",
+    "cor": "#E19E18"
+   },
+   "camadas": [
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "PlayfairDisplay",
+     "peso": 700,
+     "italico": true,
+     "tamanho": 234.64,
+     "espacamento": -0.6,
+     "largura_max": "92%",
+     "y": -333,
+     "cor": "rgba(0,0,0,0)",
+     "sombra": [
+      {
+       "x": 0,
+       "y": 0,
+       "blur": 30,
+       "cor": "@cor"
+      }
+     ],
+     "opacidade": [
+      [
+       0.35,
+       0,
+       "linear"
+      ],
+      [
+       0.39549999999999996,
+       0.85,
+       "linear"
+      ],
+      [
+       0.48,
+       0
+      ]
+     ]
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "PlayfairDisplay",
+     "peso": 700,
+     "italico": true,
+     "tamanho": 234.64,
+     "espacamento": -0.6,
+     "largura_max": "92%",
+     "y": -333,
+     "cor": "@cor",
+     "sombra": [
+      {
+       "x": 0,
+       "y": 0,
+       "blur": 34,
+       "cor": "rgba(240,140,0,0.70)"
+      },
+      {
+       "x": 0,
+       "y": 8,
+       "blur": 16,
+       "cor": "rgba(0,0,0,0.45)"
+      }
+     ],
+     "opacidade": [
+      [
+       0.38249999999999995,
+       0,
+       "linear"
+      ],
+      [
+       0.48,
+       1
+      ]
+     ]
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha1",
+     "fonte": "Gilroy",
+     "peso": 800,
+     "cor": "#FFFFFF",
+     "tamanho": 59.52,
+     "espacamento": 2.27,
+     "sombra": [
+      {
+       "x": 0,
+       "y": 3,
+       "blur": 8,
+       "cor": "rgba(0,0,0,0.55)"
+      }
+     ],
+     "largura_max": "90%",
+     "y": [
+      [
+       0,
+       -295,
+       "outCubic"
+      ],
+      [
+       0.1,
+       -273
+      ]
+     ],
+     "opacidade": [
+      [
+       0,
+       0,
+       "linear"
+      ],
+      [
+       0.07,
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "nome": "Flash de luz laranja",
+  "style": "cena",
+  "categoria": "Serifa laranja",
+  "amostra": "",
+  "intencao": "troca de lugar: o corte acontece escondido no pico da luz",
+  "cena": {
+   "_": "Flash de luz laranja (estilo serifa-laranja). 0,36 s: nasce no canto de baixo à esquerda, o quadro inteiro fica laranja e uma faixa creme assenta à direita. Ponha o clipe começando 0,18 s antes do corte, numa trilha ABAIXO da legenda. Feito para 9:16.",
+   "duracao": 0.36,
+   "params": {},
+   "camadas": [
+    {
+     "tipo": "retangulo",
+     "larg": "100%",
+     "alt": "100%",
+     "cor": {
+      "tipo": "linear",
+      "de": [
+       -540,
+       0
+      ],
+      "para": [
+       -220,
+       0
+      ],
+      "cores": [
+       "rgba(225,105,20,0.15)",
+       "rgba(235,120,30,1)"
+      ]
+     },
+     "opacidade": [
+      [
+       0,
+       0,
+       "linear"
+      ],
+      [
+       0.044,
+       0.1,
+       "linear"
+      ],
+      [
+       0.089,
+       0.25,
+       "linear"
+      ],
+      [
+       0.133,
+       0.55,
+       "linear"
+      ],
+      [
+       0.177,
+       0.88,
+       "linear"
+      ],
+      [
+       0.222,
+       0.88,
+       "linear"
+      ],
+      [
+       0.266,
+       0.86,
+       "linear"
+      ],
+      [
+       0.311,
+       0.8,
+       "linear"
+      ],
+      [
+       0.355,
+       0.74,
+       "linear"
+      ]
+     ],
+     "inicio": 0,
+     "fim": 0.355
+    },
+    {
+     "tipo": "elipse",
+     "raio": 500,
+     "cor": {
+      "tipo": "radial",
+      "raio": 500,
+      "paradas": [
+       0,
+       0.35,
+       0.68,
+       1
+      ],
+      "cores": [
+       "rgba(255,250,238,1)",
+       "rgba(255,226,170,0.96)",
+       "rgba(250,150,50,0.6)",
+       "rgba(240,110,20,0)"
+      ]
+     },
+     "x": [
+      [
+       0,
+       -475.2,
+       "linear"
+      ],
+      [
+       0.044,
+       -432,
+       "linear"
+      ],
+      [
+       0.089,
+       -388.8,
+       "linear"
+      ],
+      [
+       0.133,
+       -270,
+       "linear"
+      ],
+      [
+       0.177,
+       172.8,
+       "linear"
+      ],
+      [
+       0.222,
+       302.4,
+       "linear"
+      ],
+      [
+       0.266,
+       334.8,
+       "linear"
+      ],
+      [
+       0.311,
+       367.2,
+       "linear"
+      ],
+      [
+       0.355,
+       388.8,
+       "linear"
+      ]
+     ],
+     "y": [
+      [
+       0,
+       -921.6,
+       "linear"
+      ],
+      [
+       0.044,
+       -864,
+       "linear"
+      ],
+      [
+       0.089,
+       -768,
+       "linear"
+      ],
+      [
+       0.133,
+       -576,
+       "linear"
+      ],
+      [
+       0.177,
+       96,
+       "linear"
+      ],
+      [
+       0.222,
+       192,
+       "linear"
+      ],
+      [
+       0.266,
+       192,
+       "linear"
+      ],
+      [
+       0.311,
+       192,
+       "linear"
+      ],
+      [
+       0.355,
+       192,
+       "linear"
+      ]
+     ],
+     "escalaX": [
+      [
+       0,
+       0.3,
+       "linear"
+      ],
+      [
+       0.044,
+       0.6,
+       "linear"
+      ],
+      [
+       0.089,
+       0.95,
+       "linear"
+      ],
+      [
+       0.133,
+       1.4,
+       "linear"
+      ],
+      [
+       0.177,
+       1,
+       "linear"
+      ],
+      [
+       0.222,
+       1,
+       "linear"
+      ],
+      [
+       0.266,
+       0.98,
+       "linear"
+      ],
+      [
+       0.311,
+       0.95,
+       "linear"
+      ],
+      [
+       0.355,
+       0.92,
+       "linear"
+      ]
+     ],
+     "escalaY": [
+      [
+       0,
+       0.3,
+       "linear"
+      ],
+      [
+       0.044,
+       0.6,
+       "linear"
+      ],
+      [
+       0.089,
+       0.95,
+       "linear"
+      ],
+      [
+       0.133,
+       1.8,
+       "linear"
+      ],
+      [
+       0.177,
+       4.2,
+       "linear"
+      ],
+      [
+       0.222,
+       4.2,
+       "linear"
+      ],
+      [
+       0.266,
+       4.2,
+       "linear"
+      ],
+      [
+       0.311,
+       4.2,
+       "linear"
+      ],
+      [
+       0.355,
+       4.2,
+       "linear"
+      ]
+     ],
+     "opacidade": [
+      [
+       0,
+       0,
+       "linear"
+      ],
+      [
+       0.044,
+       0.6,
+       "linear"
+      ],
+      [
+       0.089,
+       0.85,
+       "linear"
+      ],
+      [
+       0.133,
+       1,
+       "linear"
+      ],
+      [
+       0.177,
+       1,
+       "linear"
+      ],
+      [
+       0.222,
+       1,
+       "linear"
+      ],
+      [
+       0.266,
+       1,
+       "linear"
+      ],
+      [
+       0.311,
+       0.92,
+       "linear"
+      ],
+      [
+       0.355,
+       0.85,
+       "linear"
+      ]
+     ],
+     "inicio": 0,
+     "fim": 0.355
+    }
+   ]
+  }
+ },
+ {
+  "nome": "Limbios • Branco e amarelo",
+  "style": "cena",
+  "categoria": "Serifa laranja",
+  "amostra": "Você prevê\no recurso",
+  "color": "#F8A809",
+  "intencao": "Branco revelado da esquerda para a direita. Amarelo em primeiro plano, com subida suave e sombra.",
+  "cena": {
+   "duracao": 1.6683333333333332,
+   "camadas": [
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "Source Serif Limbios",
+     "peso": 700,
+     "tamanho": 136,
+     "y": [
+      [
+       0.55,
+       -382,
+       "linear"
+      ],
+      [
+       0.585,
+       -369,
+       "linear"
+      ],
+      [
+       0.62,
+       -358,
+       "linear"
+      ],
+      [
+       0.655,
+       -348,
+       "linear"
+      ],
+      [
+       0.69,
+       -341,
+       "linear"
+      ],
+      [
+       0.72,
+       -337,
+       "linear"
+      ],
+      [
+       0.739,
+       -336
+      ]
+     ],
+     "cor": "rgba(0,0,0,0)",
+     "italico": true,
+     "sombra": [
+      {
+       "x": 0,
+       "y": 13,
+       "blur": 44,
+       "cor": "#060403FA"
+      },
+      {
+       "x": 0,
+       "y": 10,
+       "blur": 32,
+       "cor": "#060403AE"
+      },
+      {
+       "x": 0,
+       "y": 1,
+       "blur": 44,
+       "cor": "#DA7D0048"
+      },
+      {
+       "x": 0,
+       "y": 3,
+       "blur": 8,
+       "cor": "#2612009E"
+      }
+     ],
+     "opacidade": [
+      [
+       0.55,
+       0.1209,
+       "linear"
+      ],
+      [
+       0.585,
+       0.2837,
+       "linear"
+      ],
+      [
+       0.62,
+       0.4465,
+       "linear"
+      ],
+      [
+       0.655,
+       0.6093,
+       "linear"
+      ],
+      [
+       0.69,
+       0.7721,
+       "linear"
+      ],
+      [
+       0.72,
+       0.9116,
+       "linear"
+      ],
+      [
+       0.739,
+       1
+      ]
+     ],
+     "escalaX": 0.92,
+     "inicio": 0.55
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha1",
+     "fonte": "Inter Black Limbios",
+     "peso": 900,
+     "tamanho": 60,
+     "y": [
+      [
+       0,
+       -305,
+       "outCubic"
+      ],
+      [
+       0.14,
+       -298
+      ]
+     ],
+     "cor": "#FFFDFA",
+     "italico": false,
+     "sombra": [
+      {
+       "x": 0,
+       "y": 8,
+       "blur": 30,
+       "cor": "#060403C9"
+      },
+      {
+       "x": 0,
+       "y": 3,
+       "blur": 8,
+       "cor": "#0704028F"
+      }
+     ],
+     "espacamento": -0.65,
+     "opacidade": [
+      [
+       0,
+       0.671,
+       "outCubic"
+      ],
+      [
+       0.078,
+       1
+      ]
+     ],
+     "revelar": {
+      "dir": "esq",
+      "prog": [
+       [
+        0,
+        0.45979,
+        "linear"
+       ],
+       [
+        0.105,
+        0.58974
+       ],
+       [
+        0.112,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "tipo": "texto",
+     "texto": "@linha2",
+     "fonte": "Source Serif Limbios",
+     "peso": 700,
+     "tamanho": 136,
+     "y": [
+      [
+       0.55,
+       -382,
+       "linear"
+      ],
+      [
+       0.585,
+       -369,
+       "linear"
+      ],
+      [
+       0.62,
+       -358,
+       "linear"
+      ],
+      [
+       0.655,
+       -348,
+       "linear"
+      ],
+      [
+       0.69,
+       -341,
+       "linear"
+      ],
+      [
+       0.72,
+       -337,
+       "linear"
+      ],
+      [
+       0.739,
+       -336
+      ]
+     ],
+     "cor": "@cor",
+     "italico": true,
+     "sombra": [
+      {
+       "x": 0,
+       "y": 2,
+       "blur": 4,
+       "cor": "#3819005A"
+      }
+     ],
+     "opacidade": [
+      [
+       0.55,
+       0.1209,
+       "linear"
+      ],
+      [
+       0.585,
+       0.2837,
+       "linear"
+      ],
+      [
+       0.62,
+       0.4465,
+       "linear"
+      ],
+      [
+       0.655,
+       0.6093,
+       "linear"
+      ],
+      [
+       0.69,
+       0.7721,
+       "linear"
+      ],
+      [
+       0.72,
+       0.9116,
+       "linear"
+      ],
+      [
+       0.739,
+       1
+      ]
+     ],
+     "escalaX": 0.92,
+     "inicio": 0.55
+    }
+   ],
+   "params": {
+    "titulo": "Você prevê\no recurso",
+    "linha1": "Você prevê",
+    "linha2": "o recurso",
+    "cor": "#F8A809"
+   }
+  }
+ }
 ]

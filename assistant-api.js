@@ -40,6 +40,7 @@ async function readBody(req) {
 }
 function createAssistantAPI({root,pythonExe,ffbin,listSfx}) {
   const publicDir=path.join(root,'public'), jobs=new Map(), cache=new Map();
+  let skinBusy=false;
   const visionPython=()=>process.env.KLIPE_VISION_PYTHON ||
     (fs.existsSync(path.join(root,'.venv-vision',process.platform==='win32'?'Scripts/python.exe':'bin/python')) ?
       path.join(root,'.venv-vision',process.platform==='win32'?'Scripts/python.exe':'bin/python') : pythonExe());
@@ -76,6 +77,85 @@ function createAssistantAPI({root,pythonExe,ffbin,listSfx}) {
       }
       if(req.method!=='POST'){send(405,{error:'Metodo nao permitido.'});return true;}
       const body=await readBody(req),config=body.config;
+if(url.pathname==='/api/assistant/skin-batch'){
+        if(skinBusy||[...jobs.values()].some(j=>j.status==='running'))throw Error('Aguarde a análise atual.');
+        const project=path.join(publicDir,'projects',slug);
+        const cfg=JSON.parse(fs.readFileSync(path.join(project,'edit_config.json'),'utf8').replace(/^\uFEFF/,''));
+        if(!body.source||body.source!==cfg.videoSrc)throw Error('Salve a fonte atual antes de analisar.');
+        const source=resolveMedia(publicDir,slug,cfg.videoSrc);
+        if(!source.startsWith(project+path.sep)||!/\.(mov|mp4|mkv|m4v|webm|avi)$/i.test(source))throw Error('Use um vídeo local do projeto.');
+        if(!fs.existsSync(path.join(root,'models','mediapipe','face_landmarker.task')))throw Error('Modelo facial local ausente.');
+        const {width,height,fps,videoDuration}=cfg;
+        const between=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
+        if(![width,height].every(n=>between(n,16,16384))||!between(fps,1,240)||!between(videoDuration,.001,86400))
+          throw Error('Verifique o formato do vídeo.');
+        const cube=key=>{
+          if(typeof key!=='string'||!/^[\w-]{1,160}$/.test(key))throw Error('LUT inválida.');
+          const dir=key.startsWith('KLlib_')?path.join(publicDir,'klipe_lut_library'):path.join(path.dirname(source),'luts');
+          const file=path.join(dir,key+'.cube');
+          if(!fs.existsSync(file)||fs.realpathSync(file)!==file||!fs.statSync(file).isFile())throw Error('Confira as LUTs do projeto.');
+          return file;
+        };
+        if(!Array.isArray(body.items)||!between(body.items.length,1,300)||!Array.isArray(body.zooms)||body.zooms.length>2000)
+          throw Error('Escolha de 1 a 300 clipes.');
+        const zooms=body.zooms.map(z=>{
+          if(!between(z.startSec,0,86400)||!between(z.endSec,z.startSec,86400))throw Error('Tempo de zoom inválido.');
+          const out={startSec:z.startSec,endSec:z.endSec,direction:z.direction,easing:z.easing};
+          for(const k of ['fromScale','intensity','fromX','toX','fromY','toY','moveSec']){
+            if(z[k]==null)continue;
+            if(!between(z[k],-100000,100000))throw Error('Zoom inválido.');
+            out[k]=z[k];
+          }
+          return out;
+        });
+        let duration=0;
+        const items=body.items.map(({start,end,layers,previous,fade=0})=>{
+          if(!between(start,0,videoDuration)||!between(end,start,videoDuration+.05)||end<=start||
+              !between(fade,0,86400)||!Array.isArray(layers)||layers.length>6)throw Error('Plano inválido.');
+          duration+=end-start;
+          const luts=layers.map(l=>{
+            if(!between(l.mix,0,100))throw Error('Intensidade inválida.');
+            return [cube(l.key),l.mix/100];
+          });
+          return {start,end,luts,previous:previous?cube(previous):null,fade};
+        });
+        if(duration>7200)throw Error('Selecione até duas horas por vez.');
+        const child=spawn(visionPython(),['-X','utf8',path.join(root,'tools','color_batch.py')],
+          {cwd:root,windowsHide:true,stdio:['pipe','pipe','pipe']});
+        skinBusy=true;
+        const timer=setTimeout(()=>child.kill(),1800000);
+        res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store'});
+        res.flushHeaders();
+        res.once('close',()=>{if(!res.writableEnded)child.kill()});
+        child.stderr.resume();
+        child.stdin.on('error',()=>child.kill());
+        child.on('error',()=>{});
+        child.stdout.pipe(res,{end:false});
+        child.once('close',code=>{
+          clearTimeout(timer);skinBusy=false;
+          if(!res.destroyed)res.end(JSON.stringify(code===0?{done:true}:{error:'Falha na análise local. Confira o vídeo e o ambiente de visão.'})+'\n');
+        });
+        child.stdin.end(JSON.stringify({source,width,height,fps,zooms,items}));
+        return true;
+      }
+
+      if(url.pathname==='/api/assistant/skin'){
+        const {width,height,rgb}=body;
+        if(![width,height].every(n=>Number.isInteger(n)&&n>=16&&n<=960)||
+            typeof rgb!=='string'||rgb.length!==width*height*4||!/^[a-zA-Z0-9+/]+$/.test(rgb))
+          throw Error('Quadro de análise inválido.');
+        if(!fs.existsSync(path.join(root,'models','mediapipe','face_landmarker.task')))
+          throw Error('Modelo facial local ausente. Use a amostra manual.');
+        if(skinBusy)throw Error('Outra análise de pele está em andamento.');
+        skinBusy=true;
+        try{
+          const result=await run(visionPython(),[path.join(root,'tools','color_skin.py')],
+            {input:{width,height,rgb},timeout:25000,cwd:root});
+          send(200,result);
+        }catch{throw Error('Não foi possível abrir o MediaPipe local. Use a amostra manual.')}
+        finally{skinBusy=false}
+        return true;
+      }
       if(!config || !Number.isFinite(config.videoDuration) || config.videoDuration<=0 || config.videoDuration>14400)
         throw Error('Duracao invalida (limite de quatro horas por analise).');
       for(const key of Object.values(Assist.tracks))if(config[key]!==undefined && !Array.isArray(config[key]))throw Error(`Faixa ${key} invalida.`);
@@ -106,6 +186,21 @@ function createAssistantAPI({root,pythonExe,ffbin,listSfx}) {
             }catch(e){visionError=e.message;}
           }
           const result=Assist.plan(config,transcript,assets,faces);
+          // Só uma sugestão. A análise nunca troca a fonte nem salva a timeline.
+          if (['darwin','win32'].includes(process.platform) && config.videoSrc &&
+              !/\/(?:estudio-azul-|base-camera-)/.test(config.videoSrc) &&
+              (config.videoClips || []).every(c=>!c.src || c.src===config.videoSrc)) {
+            try {
+              const file=resolveMedia(publicDir,slug,config.videoSrc);
+              const match=await run(pythonExe(),[path.join(root,'tools','estudio','processar.py'),
+                '--analisar',file,ffbin('ffmpeg'),ffbin('ffprobe')],{cwd:root,timeout:15000});
+              if(match.compativel) result.suggestions.unshift({
+                id:'assist-estudio',type:'review',label:'Estúdio azul e âmbar',
+                reason:'Luz azul, iluminação quente e pessoa central. Para uma fonte SDR Rec.709, selecione V1 → Ajuste → Básico → Analisar e aplicar. Confira a imagem antes de salvar.',
+                clip:{startSec:0,endSec:config.videoDuration}
+              });
+            } catch { /* Recurso opcional. A análise de edição continua disponível. */ }
+          }
           if(!result.speechCount)result.issues.push({severity:'info',code:'no-speech',text:'Sem legendas ou transcricao compativel. Transcreva o video para sugerir destaques.'});
           if(visionError)result.issues.push({severity:'warning',code:'vision',text:visionError});
           return result;

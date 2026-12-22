@@ -68,12 +68,19 @@ command -v git >/dev/null 2>&1 || brew install git >> "$LOGS/instalar-brew.log" 
   || falha "nao consegui instalar o git."
 NODE_BIN="$(brew --prefix node@22)/bin"
 PY311="$(brew --prefix python@3.11)/bin/python3.11"
-FFMPEG="$(brew --prefix)/bin/ffmpeg"
-FFPROBE="$(brew --prefix)/bin/ffprobe"
+# O prefixo da fórmula também funciona quando o Homebrew não criou links globais.
+MEDIA_BIN="$(brew --prefix ffmpeg)/bin"
+FFMPEG="$MEDIA_BIN/ffmpeg"
+FFPROBE="$MEDIA_BIN/ffprobe"
+if [ ! -x "$FFMPEG" ] || [ ! -x "$FFPROBE" ]; then
+  MEDIA_BIN="$(brew --prefix)/bin"
+  FFMPEG="$MEDIA_BIN/ffmpeg"
+  FFPROBE="$MEDIA_BIN/ffprobe"
+fi
 for x in "$NODE_BIN/node" "$NODE_BIN/npm" "$PY311" "$FFMPEG" "$FFPROBE"; do
   [ -x "$x" ] || falha "depois de instalar, nao achei $x."
 done
-export PATH="$NODE_BIN:$(brew --prefix)/bin:$PATH"
+export PATH="$NODE_BIN:$MEDIA_BIN:$(brew --prefix)/bin:$PATH"
 ok "Node $("$NODE_BIN/node" -v), Python 3.11 e FFmpeg"
 
 # ── 2. Codigo em ~/Klipe, pelo git (o botao Atualizar do Klipe usa o git) ────
@@ -141,6 +148,8 @@ fi
 passo "5/5  Icone na Mesa e abrir"
 .venv/bin/python -c 'import json, sys; json.dump(dict(zip(["node", "python", "ffmpeg", "ffprobe"], sys.argv[1:5])), open(".klipe-runtime.json", "w"), indent=2)' \
   "$NODE_BIN/node" "$KLIPE/.venv/bin/python" "$FFMPEG" "$FFPROBE" || falha "nao consegui gravar .klipe-runtime.json."
+.venv/bin/python tools/verificar_ffmpeg.py >> "$LOGS/instalar-brew.log" 2>&1 \
+  || falha "FFmpeg ou FFprobe falhou no teste de vídeo. Consulte $LOGS/instalar-brew.log."
 rm -rf "$HOME/Desktop/Klipe.app"
 osacompile -o "$HOME/Desktop/Klipe.app" \
   -e "do shell script \"/bin/bash '$KLIPE/mac/abrir_klipe.sh'\"" >/dev/null 2>&1 \

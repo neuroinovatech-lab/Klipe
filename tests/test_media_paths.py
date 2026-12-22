@@ -1,0 +1,39 @@
+import ast
+import os
+import re
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from motioncore import ffbin, media_codec as codecs
+
+class MediaPaths(unittest.TestCase):
+    def test_no_fixed_executables(self):
+        root = Path(__file__).resolve().parents[1]
+        for folder in [root, root / 'motioncore',root / 'tools/estudio']:
+            for file in folder.glob('*.py'):
+                if file == Path(ffbin.__file__):
+                    continue
+                tree = ast.parse(file.read_text(encoding='utf-8-sig'))
+                for node in ast.walk(tree):
+                    if isinstance(node,ast.Constant) and isinstance(node.value,str):
+                        self.assertFalse(re.match(r'(?i)^(?:[a-z]:[\\/]|/)(?:.*[\\/])?ff(?:mpeg|probe)(?:\.exe)?$',node.value),str(file))
+
+    def test_mac_rejects_windows_and_finds_homebrew(self):
+        ffbin._achar.cache_clear()
+        self.addCleanup(ffbin._achar.cache_clear)
+        with patch.object(ffbin.sys,'platform','darwin'), patch.object(ffbin,'_valid',
+            side_effect=lambda p:str(p).replace('\\','/') in ('/opt/homebrew/bin/ffmpeg','/opt/homebrew/bin/ffprobe')), \
+            patch.object(ffbin.shutil,'which',return_value=None), patch.dict(os.environ,{'KLIPE_FFMPEG':'C:/ffmpeg/bin/ffmpeg.exe'}):
+            self.assertEqual(ffbin.ffmpeg().replace('\\','/'),'/opt/homebrew/bin/ffmpeg')
+            self.assertEqual(ffbin.ffprobe().replace('\\','/'),'/opt/homebrew/bin/ffprobe')
+
+    def test_previews_and_exports(self):
+        with patch.object(codecs.sys,'platform','darwin'),patch.object(codecs,'probe_encoder') as probe:
+            probe.return_value=True
+            self.assertEqual(codecs.accelerator('h265'),'hevc_videotoolbox')
+            self.assertIsNone(codecs.accelerator('av1'))
+            self.assertEqual(codecs.h264(exe='ffmpeg')[1],'h264_videotoolbox')
+            self.assertEqual(codecs.h264(exe='ffmpeg',cpu=True)[1],'libx264')
+            probe.return_value=False
+            self.assertEqual(codecs.h264(26,exe='ffmpeg')[1],'libx264')

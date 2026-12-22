@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -27,7 +28,7 @@ class FFmpegCompatibilityTests(unittest.TestCase):
             self.assertTrue(all(p.stat().st_size > 44 for p in stems))
             result, _, _ = render.render_composite(cfg, None, root/'final.mp4', encoder='cpu')
             self.assertGreater(result.stat().st_size, 1000)
-            probe = Path(render.FFMPEG_EXTERNAL).with_name('ffprobe.exe' if Path(render.FFMPEG_EXTERNAL).suffix == '.exe' else 'ffprobe')
+            probe = ffbin.ffprobe()
             meta = json.loads(subprocess.check_output([str(probe), '-v', 'error', '-show_entries',
                 'stream=codec_type,nb_frames:format=duration', '-of', 'json', str(result)]))
             self.assertEqual({s['codec_type'] for s in meta['streams']}, {'video','audio'})
@@ -36,9 +37,10 @@ class FFmpegCompatibilityTests(unittest.TestCase):
     def test_python_resolver_reads_bom_runtime_without_overriding_explicit_env(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            installed = root / 'ffmpeg.exe'
-            explicit = root / 'custom.exe'
+            installed = root / ('ffmpeg.exe' if os.name=='nt' else 'ffmpeg')
+            explicit = root / ('custom.exe' if os.name=='nt' else 'custom')
             installed.touch(); explicit.touch()
+            installed.chmod(0o755); explicit.chmod(0o755)
             (root/'.klipe-runtime.json').write_text(json.dumps({'ffmpeg':str(installed)}),encoding='utf-8-sig')
             try:
                 with patch.object(ffbin,'RAIZ',root), patch.object(ffbin,'_das_configuracoes',return_value=None), patch.dict('os.environ',{'KLIPE_FFMPEG':''}):

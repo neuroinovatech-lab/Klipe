@@ -37,9 +37,11 @@ async function encode(ffbin, file, temp, size, job) {
     await process;
   }
   try {
-    await attempt(['-c:v','h264_nvenc','-preset','p3','-cq','20','-b:v','0']);
+    await attempt(process.platform==='darwin'
+      ? ['-c:v','h264_videotoolbox','-allow_sw','0','-b:v',Math.max(3,Math.round(long*size*.004))+'M']
+      : ['-c:v','h264_nvenc','-preset','p3','-cq','20','-b:v','0']);
   } catch (error) {
-    if (!/nvenc|cuda|no capable devices|nvcuda/i.test(error.stderr || '')) throw error;
+    if (process.platform!=='darwin' && !/nvenc|cuda|no capable devices|nvcuda/i.test(error.stderr || '')) throw error;
     await attempt(['-c:v','libx264','-preset','veryfast','-crf','19','-threads','4']);
   }
 }

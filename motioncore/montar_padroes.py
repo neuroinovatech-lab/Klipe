@@ -15,6 +15,8 @@ neste arquivo — se houvesse, seria sinal de que o DSL nao aguentou o trabalho.
 """
 from __future__ import annotations
 
+from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+from .media_codec import h264 as _h264
 import json
 import math
 import subprocess
@@ -30,7 +32,7 @@ from .cena import Cena, validar
 RAIZ = Path(__file__).resolve().parent.parent
 PROJ = RAIZ / "public" / "projects" / "eli-premiere"
 SAIDA = RAIZ / "output" / "padroes.mp4"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 W, H, FPS = 1080, 1920, 30
 DUR = 69.7527
@@ -479,7 +481,7 @@ def renderizar(cena: Cena, abrir: bool = True) -> Path:
            "-r", str(FPS), "-i", "-"]
     if aud:
         cmd += ["-i", str(aud), "-c:a", "aac", "-b:a", "192k", "-shortest"]
-    cmd += ["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "19",
+    cmd += [*_h264(19, "p5"),
             "-pix_fmt", "yuv420p", str(SAIDA)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 

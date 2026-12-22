@@ -16,7 +16,7 @@ function fixture(t) {
   const write = (root, file, text) => { fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true}); fs.writeFileSync(path.join(root, file), text); };
   const commit = () => { git(source, 'add', '-A'); git(source, 'commit', '-m', 'test'); };
   git(source, 'init', '-b', 'main');
-  write(source, '.gitignore', 'public/projects/\nprivate.tmp\n');
+  write(source, '.gitignore', 'public/projects/\nprivate.tmp\n.klipe-runtime.json\nklipe_settings.json\n');
   write(source, 'editor.js', 'old'); commit();
   git(dir, 'clone', source, local);
   const updater = new Updater(local, {remote: source});
@@ -36,6 +36,16 @@ test('fast-forward preserves ignored projects and records previous commit', asyn
   assert.equal(fs.readFileSync(path.join(f.local, 'public/projects/client/edit_config.json'), 'utf8'), '{"keep":true}');
   assert.equal(f.git(f.local, 'rev-parse', result.backup), plan.current);
   assert.equal(fs.existsSync(f.updater.lock), false);
+});
+
+test('a atualização recusa o retorno do caminho de outra máquina antes do merge', async t => {
+  const f=fixture(t);
+  f.write(f.source,'motioncore/render.py','FFMPEG = r"C:\\ffmpeg\\bin\\ffmpeg.exe"\n');
+  f.commit();
+  const plan=await f.updater.run('check');
+  assert.equal(plan.phase,'error');
+  assert.match(plan.message,/Caminho fixo/);
+  assert.equal(fs.existsSync(path.join(f.local,'motioncore/render.py')),false);
 });
 
 test('dirty code is not overwritten', async t => {
@@ -61,7 +71,7 @@ test('untracked code, wrong origin, non-main and divergence stop update', async 
 });
 
 test('protected project paths and ignored file collisions are refused', async t => {
-  for (const file of ['public/projects/client/edit_config.json', 'private.tmp']) {
+  for (const file of ['public/projects/client/edit_config.json', 'private.tmp', '.klipe-runtime.json', 'klipe_settings.json']) {
     const f = fixture(t);
     f.write(f.local, file, 'local private'); f.write(f.source, file, 'remote');
     f.git(f.source, 'add', '-f', file); f.git(f.source, 'commit', '-m', 'collision');

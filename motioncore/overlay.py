@@ -19,6 +19,7 @@ redesenhada, e vice-versa. Quando nenhuma muda, o frame inteiro e reaproveitado.
 """
 from __future__ import annotations
 
+from .media_codec import h264 as _h264
 import json
 import subprocess
 import time
@@ -199,11 +200,11 @@ def _sufixo_codec(codec: str, width: int, height: int) -> str:
     raise ValueError(f"codec desconhecido: {codec!r}")
 
 
-def _flags_codec(codec: str) -> list[str]:
+def _flags_codec(codec: str, ffmpeg=FFMPEG, width=1920, height=1080) -> list[str]:
     if codec == "qtrle":
         return ["-c:v", "qtrle", "-pix_fmt", "argb"]
     if codec == "preview":
-        return ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "26",
+        return [*_h264(26, "p4", exe=ffmpeg, width=max(4,width//4*4), height=max(2,height//4*2)),
                 "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
     raise ValueError(f"codec desconhecido: {codec!r}")
 
@@ -252,7 +253,7 @@ def render_overlay_mov(cfg: dict, out_path: str | Path, ffmpeg: str = FFMPEG,
          "-i", "-",
          "-filter_complex", _filtro_recompoe(tiras, width, height) + _sufixo_codec(codec, width, height),
          "-map", "[vp]" if codec == "preview" else "[v]",
-         "-an", *_flags_codec(codec), str(out_path)],
+         "-an", *_flags_codec(codec, ffmpeg, width, height), str(out_path)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     surface = skia.Surface(width, altura_cano)

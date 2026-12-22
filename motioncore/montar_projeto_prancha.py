@@ -15,6 +15,15 @@ Aqui todo span sai de um ffprobe.
 """
 from __future__ import annotations
 
+if __package__:
+    from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+    from .media_codec import h264 as _h264
+else:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+    from motioncore.media_codec import h264 as _h264
 import json
 import shutil
 import subprocess
@@ -24,8 +33,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 PUB = RAIZ / "public"
 PROJ = PUB / "projects" / "eli-prancha"
 ORIG = PUB / "projects" / "eli-premiere" / "video.mp4"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
-FFPROBE = r"C:\ffmpeg\bin\ffprobe.exe"
+FFMPEG = _ffmpeg()
+FFPROBE = _ffprobe()
 
 DUR = 69.7527
 W, H, FPS = 1080, 1920, 30
@@ -139,7 +148,7 @@ def cortar_trechos() -> list[dict]:
                  "-t", f"{fim-ini:.3f}", "-i", str(ORIG),
                  "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,"
                         f"crop={W}:{H}",
-                 "-an", "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "21",
+                 "-an", *_h264(21, "p5"),
                  "-pix_fmt", "yuv420p", str(arq)], check=True)
         saida.append({
             "id": f"real-{i+1}", "src": versionar(arq),

@@ -9,12 +9,14 @@ Pipeline:
   4. Re-transcreve (faster-whisper GPU)
   5. Gera edit_config.json com 9:16 + titulos por bloco + captions karaoke + musica
 """
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+from motioncore.media_codec import h264 as _h264
 import sys, os, json, subprocess, shutil, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PROJ = ROOT / "public" / "projects" / "domingo-com-ritalina"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 # (source_start_sec, source_end_sec, label) — cuts conforme plano de edicao
 KEEPS = [
@@ -94,7 +96,7 @@ def cut_video(timeline, total_dur, src_path, out_path):
         "-i", str(src_path),
         "-/filter_complex", str(fc_file),
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "h264_nvenc", "-preset", "p7", "-cq", "20",
+        *_h264(20, "p7"),
         "-c:a", "aac", "-b:a", "192k",
         "-movflags", "+faststart",
         str(out_path),

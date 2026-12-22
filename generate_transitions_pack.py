@@ -8,10 +8,11 @@ Dois tipos (mesmo formato interno dos packs de CapCut/DaVinci):
 
 Tudo sintetizado via ffmpeg lavfi — sem download, sem licenca, regeneravel.
 """
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import subprocess, json
 from pathlib import Path
 
-FF = "C:/ffmpeg/bin/ffmpeg.exe"
+FF = _ffmpeg()
 ROOT = Path(__file__).parent
 LUMA = ROOT / "public" / "transitions" / "luma"
 OVER = ROOT / "public" / "transitions" / "overlay"

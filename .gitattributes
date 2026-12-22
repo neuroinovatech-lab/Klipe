@@ -21,3 +21,8 @@
 *.ico binary
 *.ttf binary
 *.otf binary
+*.glb binary
+*.mp4 binary
+*.webp binary
+*.cube text eol=lf
+*.cjs text eol=lf

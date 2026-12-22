@@ -19,6 +19,8 @@ Saida: uma linha JSON {"results":[{"hash","ok","err","frames","seconds"}]}
 """
 from __future__ import annotations
 
+from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+from .media_codec import h264 as _h264
 import argparse
 import concurrent.futures as cf
 import json
@@ -35,7 +37,7 @@ from .fonts import FontRegistry
 from .scene import Title, TitleRenderer
 from .styles import STYLES
 
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 # Registry por processo: carregar 18 arquivos de fonte custa ~100ms e nao muda.
 _REG: FontRegistry | None = None
@@ -53,7 +55,7 @@ def suporta(style: str) -> bool:
     return style in STYLES
 
 
-def _saida_codec(codec: str, width: int, height: int) -> list[str]:
+def _saida_codec(codec: str, width: int, height: int, ffmpeg=FFMPEG) -> list[str]:
     """
     Como gravar. Os dois carregam alpha; muda quem consome.
 
@@ -95,7 +97,7 @@ def _saida_codec(codec: str, width: int, height: int) -> list[str]:
                 # `format=rgba` acima ele falha com "Requested planes not available"
                 f"[a]alphaextract,format=yuv420p[aa];"
                 f"[cc][aa]hstack=inputs=2",
-                "-c:v", "h264_nvenc", "-preset", "p4", "-cq", "26",
+                *_h264(26, "p4", exe=ffmpeg, width=2*w, height=h),
                 "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
     raise ValueError(f"codec desconhecido: {codec!r}")
 
@@ -118,6 +120,12 @@ def render_title_mov(title: dict, out_path: str | Path, width: int, height: int,
     t = Title.from_dict(title)
     rend = TitleRenderer(t, width, height, fps=fps, registry=registry())
     n = rend.duration_frames
+    logical_w,logical_h=width,height
+    if codec=='preview' and t.fusion:
+        width,height=max(2,width//4*2),max(2,height//4*2)
+        rend.proxy_size=(width,height)
+        t._proxy=True
+        codec='preview-direto'
     if n <= 0:
         raise ValueError("duracao do titulo <= 0 frame")
 
@@ -130,11 +138,12 @@ def render_title_mov(title: dict, out_path: str | Path, width: int, height: int,
          # saida esperam alpha reto, entao `unpremultiply` abre as duas
          # correntes em _saida_codec. Converter na leitura custava 40 ms/frame
          # (pixel a pixel em Python); no ffmpeg e SIMD e some no ruido.
-         "-an", *_saida_codec(codec, width, height), str(out_path)],
+         "-an", *_saida_codec(codec, width, height, ffmpeg), str(out_path)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     surface, fechar = superficie(width, height)
     canvas = surface.getCanvas()
+    canvas.scale(width/logical_w,height/logical_h)
     # buffer reusado: sem isso cada frame aloca 8 MB e o GC vira o gargalo
     buf = np.empty((height, width, 4), dtype=np.uint8)
     # kPremul e o formato nativo da surface: a leitura vira memcpy (0,9 ms)

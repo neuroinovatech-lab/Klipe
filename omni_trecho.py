@@ -24,6 +24,7 @@ Uso:
 """
 from __future__ import annotations
 
+from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
 import argparse
 import base64
 import json
@@ -38,7 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 CFG = PUBLIC / "edit_config.json"
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODELO = "models/gemini-omni-flash-preview"
 LIMITE_S = 10.0        # o OMNI so aceita trecho curto — acima disso ele recusa

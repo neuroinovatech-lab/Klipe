@@ -1,23 +1,9 @@
 #!/usr/bin/env python
 """montar_short.py — recorta um trecho e devolve um short 9:16, no MotionCore.
 
-Antes isto era uma composicao React renderizada por navegador. A troca nao foi
-reescrever aquela composicao em Skia: foi perceber que um short JA E um render
-do Klipe, so que de um pedaco e noutro enquadramento. Entao o caminho e derivar
-um projeto e mandar pro mesmo forge_render que faz o video inteiro — mesma
-legenda, mesmo titulo, mesmo SFX, mesma correcao de cor.
-
-Duas decisoes que valem explicar:
-
-1. O trecho e CORTADO no disco antes de renderizar, e nao passado como janela
-   de tempo para o render. Assim nada no forge_render precisa saber o que e um
-   short: ele recebe um projeto que comeca no zero, como qualquer outro. Um
-   parametro de janela atravessaria o caminho principal do render inteiro, que
-   e a parte do sistema onde erro custa mais caro.
-
-2. O enquadramento vertical corta pela CABECA, nao pelo centro. Video de fala
-   tem a pessoa na metade de cima; recorte central em 16:9 -> 9:16 decapita.
-   `faceX`/`faceY` vem da interface em porcentagem e viram o centro do recorte.
+Uma sequência vertical editada segue direto para o MotionCore.
+Para um rascunho, o recorte usa faceX e faceY, a fala e a cor da aula.
+Títulos, movimentos, imagens de apoio e sons pertencem ao Short.
 
 Uso:
     python montar_short.py <config.json> --inicio 12.5 --fim 45.0 \\
@@ -120,15 +106,23 @@ def fonte_vertical(origem, pasta, inicio, dur, x, y):
 def montar(config: Path, inicio: float, fim: float, saida: str,
            face_x: float = 50, face_y: float = 35,
            gancho: str = "", topo: str = "", cor: str = "#FF6B00",
-           crf: int = 18, ajustes=None, projeto=None) -> Path:
+           crf: int = 18, ajustes=None, projeto=None, sequencia=None, preparar=False) -> Path | dict:
     # absoluto desde o inicio: `config.parent` alimenta o relative_to(PUBLIC)
     # mais abaixo, e caminho relativo na entrada quebrava ali, longe daqui.
     config = Path(config).resolve()
     cfg = projeto if projeto is not None else json.loads(config.read_text(encoding="utf-8"))
-    novo = derivar(cfg, inicio, fim, ajustes)
+    if sequencia is not None:
+        validar_render(sequencia, PUBLIC)
+        return exportar(sequencia, config.parent / "shorts", saida)
+    novo = derivar(cfg, inicio, fim, {**(ajustes or {}), "verticalDraft": True})
     validar_render(novo, PUBLIC)
     dur = novo["videoDuration"]
     origem = PUBLIC / cfg["videoSrc"]
+    if preparar:
+        if not origem.resolve().is_relative_to(config.parent.resolve()):
+            raise ValueError("A fonte precisa pertencer ao projeto")
+        if cfg.get("multicam") or any(v.get("src") not in (None, "", cfg["videoSrc"]) for v in novo["videoClips"]):
+            raise ValueError("Consolide a montagem multicâmera antes de preparar a sequência")
     destino = config.parent / "shorts"
     destino.mkdir(parents=True, exist_ok=True)
 
@@ -138,6 +132,12 @@ def montar(config: Path, inicio: float, fim: float, saida: str,
     clipe = fonte_vertical(origem, destino, inicio, dur, face_x, face_y)
 
     novo["videoSrc"] = clipe.relative_to(PUBLIC).as_posix()
+
+    if preparar:
+        novo["videoBaseDurationSec"] = dur
+        for v in novo["videoClips"]:
+            v.update(src=novo["videoSrc"], srcStart=v["startSec"], baseDurationSec=dur)
+        return novo
 
     # O gancho e o texto que segura os 2 primeiros segundos — e onde o short
     # ganha ou perde quem esta rolando o feed.
@@ -151,11 +151,16 @@ def montar(config: Path, inicio: float, fim: float, saida: str,
     if cor:
         novo["barColor"] = cor
 
+    return exportar(novo, destino, saida)
+
+
+def exportar(novo, destino, saida):
+    destino.mkdir(parents=True, exist_ok=True)
     cfg_out = destino / f"{Path(saida).stem}_config.json"
     cfg_out.write_text(json.dumps(novo, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"[Short] {len(novo['captions'])} legendas, {len(novo['titles'])} titulos, "
-          f"{len(novo['sfx'])} sfx, {len(novo['brolls'])} b-rolls no trecho")
+    print(f"[Short] {len(novo.get('captions', []))} legendas, {len(novo.get('titles', []))} titulos, "
+          f"{len(novo.get('sfx', []))} sfx, {len(novo.get('brolls', []))} b-rolls no trecho")
 
     r = subprocess.run([sys.executable, "forge_render.py",
                         "--config", str(cfg_out), "--out", saida,
@@ -171,7 +176,8 @@ if __name__ == "__main__":
     ap.add_argument("config")
     ap.add_argument("--inicio", type=float, required=True)
     ap.add_argument("--fim", type=float, required=True)
-    ap.add_argument("--saida", required=True)
+    ap.add_argument("--saida")
+    ap.add_argument("--preparar", action="store_true")
     ap.add_argument("--face-x", type=float, default=50)
     ap.add_argument("--face-y", type=float, default=35)
     ap.add_argument("--gancho", default="")
@@ -181,5 +187,9 @@ if __name__ == "__main__":
     ap.add_argument("--snapshot", action="store_true")
     a = ap.parse_args()
     dados = json.loads(sys.stdin.buffer.read()) if a.snapshot else {}
-    montar(Path(a.config), a.inicio, a.fim, a.saida,
-           a.face_x, a.face_y, a.gancho, a.topo, a.cor, a.crf, dados.get("ajustes"), dados.get("projeto"))
+    if not a.preparar and not a.saida:
+        ap.error("Indique --saida ou --preparar")
+    result = montar(Path(a.config), a.inicio, a.fim, a.saida,
+           a.face_x, a.face_y, a.gancho, a.topo, a.cor, a.crf, dados.get("ajustes"), dados.get("projeto"), dados.get("sequencia"), a.preparar)
+    if a.preparar:
+        print(json.dumps(result))

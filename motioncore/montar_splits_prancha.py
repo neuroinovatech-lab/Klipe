@@ -14,6 +14,15 @@ janelas escolhidas o papel e opaco, entao nao falta nada.
 """
 from __future__ import annotations
 
+if __package__:
+    from .ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+    from .media_codec import h264 as _h264
+else:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from motioncore.ffbin import ffmpeg as _ffmpeg, ffprobe as _ffprobe
+    from motioncore.media_codec import h264 as _h264
 import subprocess
 from pathlib import Path
 
@@ -22,7 +31,7 @@ PUB = RAIZ / "public"
 PROJ = PUB / "projects" / "eli-prancha"
 ELA = PUB / "projects" / "eli-premiere" / "video.mp4"
 OVER = PROJ / "prancha_overlay.mp4"   # so pra checar que a prancha existe
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = _ffmpeg()
 
 W, H = 1080, 1920
 ENTRADA = 960     # onde o desenho comeca — a metade exata
@@ -80,8 +89,7 @@ def montar(ini: float, fim: float, nome: str) -> Path | None:
          f"[1:v]setpts=PTS-STARTPTS[baixo];"
          "[2:v]format=gray[m];[baixo][m]alphamerge[ba];"
          f"[cima][ba]overlay=0:{ENTRADA}[v]",
-         "-map", "[v]", "-an", "-c:v", "h264_nvenc", "-preset", "p5",
-         "-cq", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+         "-map", "[v]", "-an", *_h264(20, "p5"), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
          str(saida)], capture_output=True)
     if r.returncode or not saida.exists():
         print(f"  ! falhou {nome}: {r.stderr.decode('utf-8','ignore')[:160]}")

@@ -1,0 +1,30 @@
+.cc-panel-main[data-ccpanel="ajuste"] .cc-tab-sub{padding:7px 2px;font-size:10px;min-width:0}
+.cc-panel-main[data-ccpanel="ajuste"] .cc-tabs-sub{flex-wrap:wrap}
+.kg{font-size:11px;color:var(--hi);padding:3px 3px 12px;font-variant-numeric:tabular-nums}
+.kg .kg-head,.kg .kg-legend,.kg .kg-footer,.kg .kg-tabs,.kg .kg-actions,.kg .kg-swatches{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.kg .kg-head strong{font-size:13px;font-weight:600}
+.kg p{line-height:1.48;color:var(--med);margin:8px 0 13px;font-size:11px}
+.kg button,.kg input[type=number]{color:var(--hi);background:var(--s2);border:1px solid var(--border);border-radius:5px;padding:6px;font:inherit}
+.kg button{cursor:pointer;font-size:10px}
+.kg button:hover,.kg button:focus-visible{border-color:var(--accent,#9985ff)}
+.kg button[aria-pressed=true]{background:#382f63;color:#f3f1ff;border-color:#907cff}
+.kg .kg-tabs button,.kg .kg-actions button{flex:1;padding:7px 3px}
+.kg .kg-footer,.kg .kg-legend{color:var(--med);font-size:10px;border-top:1px solid var(--border);margin-top:16px;padding-top:12px}
+.kg .kg-legend{border:0;margin:5px 0 15px;padding:0}
+.kg .kg-actions{margin:12px 0}
+.kg .kg-swatches{margin:16px 4px;gap:6px}
+.kg .kg-swatches button{width:22px;height:22px;border-radius:50%;border:1px solid #ffffff50;background:var(--sw);padding:0}
+.kg .kg-swatches button[aria-pressed=true]{outline:2px solid var(--hi);outline-offset:2px}
+.kg .kg-row{display:grid;grid-template-columns:minmax(0,1fr) 54px;align-items:center;gap:3px 10px;margin:15px 0;color:var(--med)}
+.kg .kg-row span{grid-column:1/-1}
+.kg input[type=range]{min-width:0;width:100%;accent-color:#9884ff;cursor:pointer}
+.kg input[type=number]{width:100%;text-align:center;padding:4px 1px;box-sizing:border-box}
+.kg .kg-wheel,.kg .kg-curve{display:block;touch-action:none;cursor:crosshair;aspect-ratio:1;width:calc(100% - 18px);margin:18px auto 10px}
+.kg .kg-curve{overflow:visible;background:linear-gradient(45deg,#121319,#32333e);box-shadow:0 0 0 1px #ffffff44}
+.kg .kg-wheel{position:relative;border-radius:50%;max-width:194px;box-shadow:0 0 0 1px #ffffff40;background:radial-gradient(circle,#999 0%,#9990 70%),conic-gradient(from 90deg,#ff4040,#fa3aff,#3947ff,#35f0ff,#30ff56,#ffe744,#ff4040)}
+.kg .kg-wheel:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(#fff5,#fff5) center/100% 1px no-repeat,linear-gradient(#fff5,#fff5) center/1px 100% no-repeat;pointer-events:none}
+.kg .kg-wheel i{position:absolute;width:12px;height:12px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #000a,0 1px 5px #0008;transform:translate(-50%,-50%);z-index:1;pointer-events:none}
+/* O nome completo das abas deve caber no painel de 300 px. */
+.cc-panel-main[data-ccpanel="ajuste"] .cc-tabs-sub{display:grid;grid-template-columns:1fr .72fr 1fr 1.55fr 1.15fr}
+.cc-panel-main[data-ccpanel="ajuste"] .cc-tab-sub[data-ccsub2]{white-space:normal;line-height:1.2;overflow-wrap:normal;padding:6px 1px}
+.kg .kg-swatches button[aria-pressed=true]{outline:2px solid #e4e6fc;box-shadow:0 0 0 2px #161827}

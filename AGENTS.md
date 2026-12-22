@@ -28,6 +28,12 @@ Em tarefas de criação, edição, correção, validação ou render de projetos
 siga `skills/klipe-editor/SKILL.md`. A Skill organiza o fluxo completo e aponta
 para a documentação específica do MotionCore somente quando ela for necessária.
 
+## Fotografia e cor
+
+Para vídeos, prompts e correção de imagem, siga a [preferência de fotografia desta instalação](skills/klipe-editor/references/fotografia.md), incluindo os guias de fotografia e LUTs da Shootify. Adapte a estética à cena e preserve o tratamento já aprovado quando compatível.
+
+Em toda edição, siga a ordem obrigatória do guia de fotografia. Primeiro limpe e harmonize a imagem de todos os planos e confira a continuidade entre câmeras. Só depois acrescente transições, títulos, legendas, zooms e efeitos.
+
 ## Regras de edição
 
 1. Trate cada projeto como isolado. Nunca grave o conteúdo de um slug em outro.

@@ -17,6 +17,7 @@ Uso:
 
 Output: public/projects/<project>/video_edited.mp4
 """
+from motioncore.media_codec import h264 as _h264
 import argparse
 import json
 import subprocess
@@ -124,22 +125,25 @@ def apply_cuts(project: str, silence_min: float, cuts_file: str = None):
     filter_complex = build_concat_filter(keep_ranges)
 
     # 4. NVENC encode
-    cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "warning",
-           "-i", str(src),
-           "-filter_complex", filter_complex,
-           "-map", "[v]", "-map", "[a]",
-           "-c:v", "h264_nvenc",
+    video_flags = _h264(19, "p7")
+    if video_flags[1] == "h264_nvenc":
+        video_flags = ["-c:v", "h264_nvenc",
            "-preset", "p7", "-tune", "hq",
            "-rc", "vbr", "-cq", "19",
            "-b:v", "0",
            "-multipass", "fullres",
            "-rc-lookahead", "32",
-           "-spatial-aq", "1", "-temporal-aq", "1",
+           "-spatial-aq", "1", "-temporal-aq", "1",]
+    cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "warning",
+           "-i", str(src),
+           "-filter_complex", filter_complex,
+           "-map", "[v]", "-map", "[a]",
+           *video_flags,
            "-c:a", "aac", "-b:a", "192k",
            "-movflags", "+faststart",
            str(out)]
 
-    print(f"[ApplyCuts] Encoding via NVENC ({len(keep_ranges)} segments mesclados)...")
+    print(f"[ApplyCuts] Encoding via {video_flags[1]} ({len(keep_ranges)} segments mesclados)...")
     print(f"[ApplyCuts] filter expr len: {len(filter_complex)} chars")
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True)

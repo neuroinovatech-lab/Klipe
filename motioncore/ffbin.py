@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -50,7 +51,7 @@ CONFIG_USUARIO = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Klipe" / "
 def _das_configuracoes(chave: str) -> str | None:
     for arq in (CONFIG_USUARIO, RAIZ / "klipe_settings.json"):
         try:
-            j = json.loads(arq.read_text(encoding="utf-8"))
+            j = json.loads(arq.read_text(encoding="utf-8-sig"))
             v = (j.get(chave) or "").strip()
             if v:
                 return v
@@ -59,47 +60,49 @@ def _das_configuracoes(chave: str) -> str | None:
     return None
 
 
+
+def _valid(p):
+    if not isinstance(p, (str, Path)) or not p:
+        return False
+    try:
+        path = Path(p)
+        return (path.is_absolute() and path.is_file() and
+                (sys.platform == 'win32' or (path.suffix.lower() != '.exe' and os.access(path, os.X_OK))))
+    except (ValueError, OSError):
+        return False
+
+
 @lru_cache(maxsize=4)
 def _achar(nome: str) -> str:
-    """`nome` e 'ffmpeg' ou 'ffprobe' (sem extensao)."""
-    env = os.environ.get(f"KLIPE_{nome.upper()}")
-    if env and Path(env).exists():
-        return env
-
-    cfg = _das_configuracoes(f"{nome}_path")
-    if cfg and Path(cfg).exists():
-        return cfg
-
-    # se a pessoa configurou o ffmpeg, o ffprobe mora ao lado dele
-    irmao = _das_configuracoes("ffmpeg_path")
-    if irmao:
-        cand = Path(irmao).with_name(f"{nome}{Path(irmao).suffix}")
-        if cand.exists():
-            return str(cand)
-
     try:
         runtime = json.loads((RAIZ / '.klipe-runtime.json').read_text(encoding='utf-8-sig'))
-        configured = runtime.get(nome)
-        if configured and Path(configured).is_file():
-            return configured
-    except (OSError, ValueError, TypeError, AttributeError):
-        pass
-
-    # o que o proprio Klipe instalou vem antes do C:\ffmpeg: se a pessoa
-    # clicou em "Instalar", e esse que ela espera que seja usado
-    for pasta in (INSTALADO, _PADRAO_WIN):
-        for ext in (".exe", ""):
-            cand = pasta / f"{nome}{ext}"
-            if cand.exists():
-                return str(cand)
-
-    achado = shutil.which(nome)
-    if achado:
-        return achado
-
-    # Devolve o nome cru: o erro do subprocess vai dizer "ffmpeg nao
-    # encontrado", que e diagnosticavel — melhor que um caminho inventado
-    # que so existia no computador de outra pessoa.
+    except (OSError, ValueError):
+        runtime = {}
+    if not isinstance(runtime, dict):
+        runtime = {}
+    binary = nome + ('.exe' if sys.platform == 'win32' else '')
+    for path, ff in (
+        (os.getenv('KLIPE_' + nome.upper()), os.getenv('KLIPE_FFMPEG')),
+        (_das_configuracoes(nome + '_path'), _das_configuracoes('ffmpeg_path')),
+        (runtime.get(nome), runtime.get('ffmpeg')),
+    ):
+        if _valid(path):
+            return str(path)
+        if nome == 'ffprobe' and _valid(ff):
+            sibling = Path(ff).with_name(binary)
+            if _valid(sibling):
+                return str(sibling)
+    for folder in ([INSTALADO, _PADRAO_WIN] if sys.platform == 'win32' else [INSTALADO]):
+        if _valid(folder / binary):
+            return str(folder / binary)
+    found = shutil.which(nome)
+    if _valid(found):
+        return found
+    if sys.platform == 'darwin':
+        for folder in ('/opt/homebrew/bin', '/usr/local/bin', '/opt/homebrew/opt/ffmpeg/bin', '/usr/local/opt/ffmpeg/bin'):
+            candidate = Path(folder) / binary
+            if _valid(candidate):
+                return str(candidate)
     return nome
 
 
@@ -116,8 +119,8 @@ def diagnostico() -> dict:
     return {
         "ffmpeg": ffmpeg(),
         "ffprobe": ffprobe(),
-        "ffmpeg_ok": Path(ffmpeg()).exists() or shutil.which(ffmpeg()) is not None,
-        "ffprobe_ok": Path(ffprobe()).exists() or shutil.which(ffprobe()) is not None,
+        "ffmpeg_ok": _valid(ffmpeg()),
+        "ffprobe_ok": _valid(ffprobe()),
     }
 
 

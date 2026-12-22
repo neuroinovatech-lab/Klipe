@@ -68,7 +68,7 @@ const KlipeVideoTransform = (() => {
     return Object.fromEntries(fields.filter(key=>clip[key] !== undefined).map(key=>[key,clip[key]]));
   }
   function colorFields(c) {
-    return Object.fromEntries(['cameraLut','lutFrom','lutMix','lutFadeSec','blackFadeSec']
+    return Object.fromEntries(['cameraLut','lutFrom','lutMix','lutFadeSec','blackFadeSec','lutLayers','advancedGrade','colorNodes','cameraGrade','cameraGroup']
       .filter(k=>c[k]!=null).map(k=>[k,c[k]]));
   }
   return {normalize, matrix, savedFields, colorFields};
@@ -184,10 +184,176 @@ const KlipeBrollAnim = (() => {
     const kf = (b && b.keyframes) || {};
     return PROPS.some(p => limpar(kf[p])) || mascara(b)[0] > 0;
   }
-  return { EASINGS, easing, limpar, valor, pose, mascara, animado, PROPS };
+  // A person cutout occludes titles. Decorative foreground footage keeps its own RGB.
+  function useSourceColor(b) {
+    if (!b.alpha || !b.foreground) return false;
+    const linked=b.useSourceColor ?? /^(bgremove-|frente-)/.test(b.id||'');
+    return !!linked && !b.posX && !b.posY && (b.scale??1)===1 && !animado(b);
+  }
+  return { EASINGS, easing, limpar, valor, pose, mascara, animado, PROPS, useSourceColor };
 })();
 if (typeof window !== 'undefined') window.KlipeBrollAnim = KlipeBrollAnim;
 if (typeof module !== 'undefined' && module.exports) module.exports = { KlipeBrollAnim };
+
+// Mesma tabela trilinear no monitor WebGL e na exportação FFmpeg.
+const KlipeGrade = (() => {
+  const size=33, hues=[0,30,60,120,180,240,285,325];
+  const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x));
+  const channels=['master','red','green','blue','luma'];
+  const zones=['lift','gamma','gain','offset'];
+  const number=(x,min,max,d=0)=>Number.isFinite(x)?clamp(x,min,max):d;
+  function curve(points) {
+    if(!Array.isArray(points))return [[0,0],[1,1]];
+    const byX=new Map([[0,0],[1,1]]);
+    for (const p of points.slice(0,18))
+      if(Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]))byX.set(clamp(p[0]),clamp(p[1]));
+    return [...byX].sort((a,b)=>a[0]-b[0]);
+  }
+  // Cúbica monotônica por intervalo, sem ultrapassar os pontos de controle.
+  function sample(points) {
+    if(points.every(([x,y])=>x===y))return x=>clamp(x);
+    const d=points.slice(1).map(([x,y],i)=>(y-points[i][1])/(x-points[i][0]));
+    const m=[d[0],...d.slice(1).map((v,i)=>v*d[i]<=0?0:2*v*d[i]/(v+d[i])),d[d.length-1]];
+    return x=>{
+      let i=0;
+      while(i+2<points.length&&x>points[i+1][0])i++;
+      const [x0,y0]=points[i], [x1,y1]=points[i+1],w=x1-x0,t=clamp((x-x0)/w);
+      return clamp(y0+(y1-y0)*t*t*(3-2*t)+w*t*(1-t)*((1-t)*m[i]-t*m[i+1]));
+    };
+  }
+// Color in opponent axes divided by a soft luminance term. This keeps
+  // lit and shaded parts of the same face near each other in the key.
+  function skinPoint(r,g,b){
+    const y=.2126*r+.7152*g+.0722*b,d=.29+.71*y;
+    return [(r-g)/d,(g-b)/d,y];
+  }
+  function skinFromSamples(samples){
+    const pts=samples.map(rgb=>skinPoint(...rgb.map(v=>v/255))).filter(([u,v,y])=>y>.052&&y<.968&&Math.hypot(u,v)>.025);
+    if(pts.length<2)return null;
+    const median=arr=>arr.sort((a,b)=>a-b)[Math.floor(arr.length/2)];
+    const u=median(pts.map(p=>p[0])),v=median(pts.map(p=>p[1]));
+    const spread=median(pts.map(p=>Math.hypot(u-p[0],v-p[1])));
+    return {u,v,radius:clamp(.11+spread*1.9,.14,.32),range:100,strength:100,
+      light:0,red:0,saturation:0};
+  }
+  function skinWeight(s,r,g,b){
+    const [u,v,y]=skinPoint(r,g,b);
+    const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+    const radius=s.radius*s.range/100;
+    const dist=Math.hypot(u-s.u,v-s.v);
+    const chroma=Math.hypot(u,v);
+    const neutral=Math.min(.11,Math.hypot(s.u,s.v)*.65);
+    return smooth((1.4-dist/radius)/.88)*smooth((y-.035)/.115)*smooth((.995-y)/.15)*
+      smooth((chroma-.01)/Math.max(.015,neutral))*s.strength/100;
+  }
+  // Mesma seleção na tabela 3D usada pelo monitor e pelo ForgeRender.
+  function cleanRange(q){
+    if(!q||!Number.isFinite(q.hue))return null;
+    return {hue:number(q.hue,0,360),width:number(q.width,1,180,25),soft:number(q.soft,1,40,10),
+      sat:number(q.sat,0,100,60),satWidth:number(q.satWidth,1,100,40),
+      light:number(q.light,0,100,50),lightWidth:number(q.lightWidth,1,100,40),invert:q.invert===true};
+  }
+  function rangeWeight(q,r,g,b){
+    const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)*.5;
+    const h=d?(360+60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d))%360:0;
+    const sat=d?100*d/(1-Math.abs(2*l-1)):0;
+    const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+    const gate=(gap,w)=>smooth((w+q.soft-gap)/q.soft);
+    const dif=Math.abs(h-q.hue);
+    const a=(q.width>=180?1:gate(Math.min(dif,360-dif),q.width)*smooth(d*32))*
+      gate(Math.abs(sat-q.sat),q.satWidth)*gate(Math.abs(l*100-q.light),q.lightWidth);
+    return q.invert?1-a:a;
+  }
+  function cleanSkin(s){
+    if(!s||!Number.isFinite(s.u)||!Number.isFinite(s.v))return null;
+    return {u:clamp(s.u,-2,2),v:clamp(s.v,-2,2),radius:number(s.radius,.05,.45,.19),
+      range:number(s.range,25,200,100),strength:number(s.strength,0,100,100),
+      light:number(s.light,-40,40),red:number(s.red,-40,40),saturation:number(s.saturation,-50,50)};
+  }
+
+  function clean(input={}) {
+    const v=input||{}, mask=v.mask||{};
+    const skin=cleanSkin(v.skin),range=cleanRange(v.rangeHsl);
+    const protect=skin&&Array.isArray(mask.protect)?mask.protect.slice(0,3)
+      .filter(a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite)&&a[2]>.01&&a[3]>.01)
+      .map(([x,y,w,h])=>[clamp(x,-2,2),clamp(y,-2,2),clamp(w,.01,1),clamp(h,.01,1)]):[];
+    return {
+      ...(skin?{skin}:{}),...(range?{rangeHsl:range}:{}),
+      hsl:hues.map((_,i)=>[0,1,2].map(k=>number(v.hsl?.[i]?.[k],k?-100:-180,k?100:180))),
+      curves:Object.fromEntries(channels.map(k=>[k,curve(v.curves?.[k])])),
+      wheels:Object.fromEntries(zones.map(k=>[k,[0,1,2].map(j=>number(v.wheels?.[k]?.[j],-100,100))])),
+      mask:{...(protect.length?{protect}:{}),shape:number(mask.shape,0,3)|0,x:number(mask.x,0,100,50),y:number(mask.y,0,100,50),
+        w:number(mask.w,1,200,54),h:number(mask.h,1,200,70),angle:number(mask.angle,-1080,1080),scale:number(mask.scale,10,500,100),soft:number(mask.soft,0,100,35),invert:mask.invert===true},
+      enabled:v.enabled!==false
+    };
+  }
+  function active(v) {
+    return v.enabled&&((!!v.skin&&v.skin.strength>0&&!!(v.skin.light||v.skin.saturation||v.skin.red))||v.hsl.some(t=>t.some(Boolean))||zones.some(k=>v.wheels[k].some(Boolean))||
+      channels.some(k=>v.curves[k].some(([x,y])=>x!==y)));
+  }
+  function cube(v) {
+    const bytes=new Uint8Array(size**3*4),curves=channels.map(k=>sample(v.curves[k]));
+    const [lift,gamma,gain,offset]=zones.map(name=>{
+      const [x,y,l]=v.wheels[name],a=0.8660254;
+      return [x,-.5*x-a*y,-.5*x+a*y].map(c=>c*.0032+l*.004);
+    });
+    function channel(c,i) {
+      const b=clamp(c+(1-c)*lift[i]);
+      return clamp(Math.pow(b,2**(-gamma[i]*2))*(1+gain[i])+offset[i]);
+    }
+    const hueRGB=(x,l,s)=>{
+      const k=(x+12)%12;
+      return l-s*Math.min(l,1-l)*clamp(Math.min(k-3,9-k),-1,1);
+    };
+    const adjust=v.hsl.some(t=>t.some(Boolean));
+    let n=0;
+    for(let z=0;z<size;z++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      let r=x/(size-1),g=y/(size-1),b=z/(size-1);
+      const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo;
+      if(adjust && delta>0){
+        const hue=(360+60*(hi===r?(g-b)/delta:hi===g?2+(b-r)/delta:4+(r-g)/delta))%360;
+        let i=0;while(i<7&&hue>=hues[i+1])i++;
+        const f=(hue-hues[i])/((hues[i+1]??360)-hues[i]),t=f*f*(3-2*f);
+        const amt=k=>v.hsl[i][k]*(1-t)+v.hsl[(i+1)%8][k]*t;
+        const h=(hue+amt(0)+360)%360/30;
+        const l=(hi+lo)*.5,s=delta/(1-Math.abs(2*l-1));
+        const l2=clamp(l+amt(2)*.004*Math.min(1,delta*5));
+        const s2=clamp(s*(1+amt(1)/100));
+        r=hueRGB(h,l2,s2);g=hueRGB(h+8,l2,s2);b=hueRGB(h+4,l2,s2);
+      }
+      r=curves[1](curves[0](r));g=curves[2](curves[0](g));b=curves[3](curves[0](b));
+      const lum=.2126*r+.7152*g+.0722*b,off=curves[4](lum)-lum;
+      if(v.skin||v.rangeHsl){
+        const s=v.skin||{light:0,red:0,saturation:0},rr=x/(size-1),gg=y/(size-1),bb=z/(size-1);
+        const a=(v.skin?skinWeight(s,rr,gg,bb):1)*(v.rangeHsl?rangeWeight(v.rangeHsl,rr,gg,bb):1);
+        const light=s.light*.00175*(1-Math.abs(lum*2-1)**2);
+        const out=(value,original,i,balance)=>{
+          const corrected=clamp(channel(value+off,i)+light+(value-lum)*s.saturation*.01+balance*s.red*.001);
+          return Math.round(255*(original+a*(corrected-original)));
+        };
+        bytes[n++]=out(r,rr,0,1);bytes[n++]=out(g,gg,1,-.22);bytes[n++]=out(b,bb,2,-.5);
+        bytes[n++]=Math.round(255*a);
+        continue;
+      }
+      bytes[n++]=Math.round(255*channel(r+off,0));
+      bytes[n++]=Math.round(255*channel(g+off,1));
+      bytes[n++]=Math.round(255*channel(b+off,2));
+      bytes[n++]=255;
+    }
+    return bytes;
+  }
+  function position(mask,keys,t){
+    if(!Array.isArray(keys)||!keys.length)return mask;
+    const b=keys.find(k=>k.t>=t)||keys.at(-1),a=keys[keys.indexOf(b)-1]||b;
+    const f=clamp((t-a.t)/(b.t-a.t||1));
+    const value=(key,d)=>number(a[key],-1080,1080,d)*(1-f)+number(b[key],-1080,1080,d)*f;
+    return {...mask,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,
+      angle:value('angle',mask.angle??0),scale:clamp(value('scale',mask.scale??100),10,500)};
+  }
+  return {size,hues,channels,zones,clean,active,cube,sample,position,skinFromSamples,skinWeight,rangeWeight};
+})();
+if(typeof window!=='undefined')window.KlipeGrade=KlipeGrade;
+if(typeof module!=='undefined'&&module.exports)module.exports.KlipeGrade=KlipeGrade;
 
 const VS_FONTE = `attribute vec2 p; varying vec2 uv; varying vec2 lv;
   uniform float zoom; uniform vec2 desloc; uniform float escala;
@@ -210,15 +376,73 @@ const VS_FONTE = `attribute vec2 p; varying vec2 uv; varying vec2 lv;
   }`;
 
 // duas amostragens: opaco (vídeo normal) e lado-a-lado (título com alpha)
+// Uma textura para o vídeo e duas para o primeiro nó com transição.
+// Mais cinco LUTs cabem até no mínimo de oito unidades garantido pelo WebGL 1.
+const KlipeLutStack = {
+  limit: 6,
+  urls(src,key) {
+    const file=key+'.cube';
+    if(this.shared(key))return ['/klipe_lut_library/'+file];
+    const source='/'+src.replace(/^\/+/, '');
+    const near=source.replace(/[^/]+$/, '')+'luts/'+file;
+    const project=source.match(/^\/projects\/[\w.-]+\//);
+    return project?[...new Set([near,project[0]+'luts/'+file])]:[near];
+  },
+  layers(clip) {
+    if (!clip) return [];
+    if (Array.isArray(clip.lutLayers)) return clip.lutLayers;
+    return clip.cameraLut ? [{key:clip.cameraLut, mix:clip.lutMix ?? 100, enabled:true}] : [];
+  },
+  strength(node) {
+    return node && node.enabled!==false && node.key ?
+      Math.min(100,Math.max(0,Number(node.mix ?? 100)||0))/100 : 0;
+  },
+  shared(key) { return /^KLlib_[A-Za-z0-9_-]+$/.test(key); }
+};
+if (typeof window!=='undefined') window.KlipeLutStack=KlipeLutStack;
+const lutPasses = Array.from({length:KlipeLutStack.limit-1}, (_,i)=>i);
 const FS_FONTE = `precision highp float;
   uniform sampler2D cameraA, cameraB;
   uniform vec4 look;
+  ${lutPasses.map(i=>'uniform sampler2D stage'+i+'; uniform vec2 grade'+i+';').join('\n')}
   uniform float light;
   // R horizontal, G vertical. A mistura das duas fatias interpola B.
-  vec3 cameraColor(sampler2D lut, vec3 rgb, float size) {
+  vec4 lookupRGBA(sampler2D lut, vec3 rgb, float size) {
     vec3 p = clamp(rgb,0.0,1.0)*(size-1.0);
     vec2 first=(p.xy+0.5+vec2(0.0,floor(p.z)*size))/vec2(size,size*size);
-    return mix(texture2D(lut,first).rgb,texture2D(lut,first+vec2(0.0,1.0/size)).rgb,fract(p.z));
+    return mix(texture2D(lut,first),texture2D(lut,first+vec2(0.0,1.0/size)),fract(p.z));
+  }
+  vec3 cameraColor(sampler2D lut,vec3 rgb,float size){
+    return lookupRGBA(lut,rgb,size).rgb;
+  }
+  float protectedPart(vec2 coord,vec4 region){
+    if(region.z<=0.)return 1.;
+    return clamp((length((coord-region.xy)/region.zw)-.55)*1.6,0.,1.);
+  }
+  uniform sampler2D fineCube;
+  uniform vec4 fineEx0,fineEx1,fineEx2;
+  uniform vec4 fineTurn;
+  uniform vec4 fineArea;
+  uniform vec4 fineMode;
+  uniform float fineInspect;
+  vec3 fineGrade(vec3 rgb,vec2 coord){
+    if(fineMode.x<0.5 && fineInspect<0.5)return rgb;
+    float amount=1.;
+    if(fineMode.y>.5){
+      vec2 dxy=coord-fineArea.xy;
+      vec2 localXY=vec2(dot(dxy,fineTurn.xy),dot(dxy,fineTurn.zw))/fineArea.zw;
+      vec2 q=abs(localXY);
+      float d=fineMode.y>2.5 ? 1.+2.*(coord.y-fineArea.y) :
+              (fineMode.y>1.5 ? max(q.x,q.y) : length(q));
+      amount=clamp((1.-d)/fineMode.z+.5,0.,1.);
+      if(fineMode.w>.5)amount=1.-amount;
+      if(fineMode.y<1.5&&fineEx0.z>0.)
+        amount*=protectedPart(localXY,fineEx0)*protectedPart(localXY,fineEx1)*protectedPart(localXY,fineEx2);
+    }
+    if(fineInspect>1.5)amount*=lookupRGBA(fineCube,rgb,33.).a;
+    if(fineInspect>2.5)return vec3(amount);
+    if(fineInspect>.5)return mix(rgb,vec3(.12,1.,.69),.52*amount);
+    return mix(rgb,cameraColor(fineCube,rgb,33.),amount);
   }
   varying vec2 uv;
   varying vec2 lv;
@@ -228,6 +452,7 @@ const FS_FONTE = `precision highp float;
   uniform sampler2D tex;
   uniform float temAlphaLateral;   // 1 = metade esquerda cor, direita alpha
   uniform float opacidade;
+  uniform vec2 sourceSize;
   // brilho, contraste, saturação, temperatura — todos 0 = neutro.
   // Reproduz o que o render faz: eq=brightness/contrast/saturation seguido de
   // colorbalance pra temperatura. Se as contas divergissem, o preview
@@ -252,6 +477,13 @@ const FS_FONTE = `precision highp float;
 
   void main(){
     vec3 cor; float a;
+    if(temAlphaLateral>1.5){
+      // The already graded framebuffer and gl_FragCoord both start at bottom left.
+      // Reuse cameraA here: this pass never samples a LUT.
+      float matte=texture2D(tex,vec2(uv.x*.5+.5,uv.y)).r;
+      gl_FragColor=vec4(texture2D(cameraA,gl_FragCoord.xy/sourceSize).rgb,matte*opacidade);
+      return;
+    }
     if (temAlphaLateral > 0.5) {
       cor = texture2D(tex, vec2(uv.x*0.5, uv.y)).rgb;
       a   = texture2D(tex, vec2(uv.x*0.5 + 0.5, uv.y)).r;
@@ -264,7 +496,11 @@ const FS_FONTE = `precision highp float;
       if (look.z > 0.0) graded = mix(graded,cameraColor(cameraB,cor,look.y),look.z);
       cor=mix(cor,graded,look.w);
     }
-    cor *= light;
+    ${lutPasses.map(i=>'if (grade'+i+'.y > 0.0) cor=mix(cor,cameraColor(stage'+i+',cor,grade'+i+'.x),grade'+i+'.y);').join('\n')}
+    vec3 branchBase=cor;
+    cor=fineGrade(cor,lv);
+    if(fineInspect>2.5){gl_FragColor=vec4(cor,a*opacidade);return;}
+    cor=clamp(cor,0.,1.); cor *= light;
     float forca = cc2.w;
     if (forca > 0.001 && (cc != vec4(0.0) || cc2.xyz != vec3(0.0))) {
       vec3 org = cor;
@@ -309,7 +545,8 @@ class KlipePlayer {
    * @param {HTMLCanvasElement} canvas
    * @param {object} config  o edit_config (videoSrc, width, height, fps, titles, brolls…)
    */
-  constructor(canvas, config) {
+  constructor(canvas, config, previewSources={}) {
+    this.previewSources=previewSources;
     this.canvas = canvas;
     this.cfg = config || {};
     this.w = this.cfg.width || 1080;
@@ -336,6 +573,7 @@ class KlipePlayer {
   // Apenas o buffer de desenho muda. w/h continuam nas unidades da timeline.
   dimensionarMonitor(width, height) {
     if (this.canvas.width === width && this.canvas.height === height) return;
+    this._ultimoDesenho=null;
     this.canvas.width = width;
     this.canvas.height = height;
     this.gl.viewport(0, 0, this.gl.drawingBufferWidth, this.gl.drawingBufferHeight);
@@ -350,11 +588,31 @@ class KlipePlayer {
 
     const prog = gl.createProgram();
     gl.attachShader(prog, _compilar(gl, gl.VERTEX_SHADER, VS_FONTE));
-    gl.attachShader(prog, _compilar(gl, gl.FRAGMENT_SHADER, FS_FONTE));
+    // Alguns navegadores antigos expõem só oito unidades. Neles reutilize
+    // a textura da transição quando a câmera tiver um único perfil.
+    this._smallGPU=gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<9;
+    let shader=this._smallGPU?FS_FONTE.replace('uniform sampler2D fineCube;','').replaceAll('fineCube,','cameraB,'):FS_FONTE;
+    // Os nós reaproveitam a mesma função de máscara e interpolação da primária.
+    const units=gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+    const count=Math.min(5,Math.max(0,units-10));
+    this._cameraUnit=units-1;
+    if(units>=10)shader=shader.replace('uniform vec4 look;', 'uniform vec4 look; uniform sampler2D groupCube; uniform float groupOn;')
+      .replace('vec3 branchBase=cor;', 'if(groupOn>.5) cor=cameraColor(groupCube,cor,33.); vec3 branchBase=cor;');
+    const block=shader.slice(shader.indexOf('uniform sampler2D fineCube;'),shader.indexOf('varying vec2 uv;'));
+    for(let i=0;i<count;i++){
+      shader=shader.replace('varying vec2 uv;','uniform float parallel'+i+';'+block.replaceAll('fine','serial'+i)+'varying vec2 uv;')
+        .replace('cor=clamp(cor,0.,1.); cor *= light;', 'if(serial'+i+'Inspect>2.5){gl_FragColor=vec4(serial'+i+'Grade(parallel'+i+'<.5?clamp(cor,0.,1.):branchBase,lv),a*opacidade);return;} if(parallel'+i+'<.5){cor=clamp(cor,0.,1.);branchBase=cor;} cor+=serial'+i+'Grade(branchBase,lv)-branchBase; cor=clamp(cor,0.,1.); cor *= light;');
+    }
+    gl.attachShader(prog, _compilar(gl, gl.FRAGMENT_SHADER, shader));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
     this.prog = prog;
+    this.serial=Array.from({length:count},(_,i)=>{
+      const loc=s=>gl.getUniformLocation(prog,'serial'+i+s);
+      return {parallel:gl.getUniformLocation(prog,'parallel'+i),ex:[0,1,2].map(j=>loc('Ex'+j)),turn:loc('Turn'),mode:loc('Mode'),area:loc('Area'),inspect:loc('Inspect'),cube:loc('Cube')};
+    });
+    this.uSourceSize=gl.getUniformLocation(prog,'sourceSize');
     this.uAlpha = gl.getUniformLocation(prog, 'temAlphaLateral');
     this.uOpac = gl.getUniformLocation(prog, 'opacidade');
     this.uMasc = gl.getUniformLocation(prog, 'mascara');
@@ -362,6 +620,15 @@ class KlipePlayer {
     this.uCC2 = gl.getUniformLocation(prog, 'cc2');
     this.uJanela = gl.getUniformLocation(prog, 'janela');
     this.uZoom = gl.getUniformLocation(prog, 'zoom');
+    this.uStages=lutPasses.map(i=>({
+      sampler:gl.getUniformLocation(prog,'stage'+i),
+      grade:gl.getUniformLocation(prog,'grade'+i)
+    }));
+    this.uGroupOn=gl.getUniformLocation(prog,'groupOn');
+    this.uGroupCube=gl.getUniformLocation(prog,'groupCube');
+    for(const key of ['FineTurn','FineMode','FineArea','FineCube','FineInspect'])
+      this['u'+key]=gl.getUniformLocation(prog,'f'+key.slice(1));
+    this.fineEx=[0,1,2].map(j=>gl.getUniformLocation(prog,'fineEx'+j));
     this.uLook = gl.getUniformLocation(prog,'look');
     this.uLight = gl.getUniformLocation(prog,'light');
     this.uCameraA = gl.getUniformLocation(prog,'cameraA');
@@ -418,6 +685,23 @@ class KlipePlayer {
   // O servidor local pode estar acordando quando chegam várias camadas.
   // Tentar de novo apenas o 503, respeitando o cancelamento de um seek.
   async _previewRequest(url, options) {
+    // Os quadros pausados competem com os clipes pré-carregados no mesmo
+    // servidor local. Reserve uma terceira vaga para os pedidos interativos.
+    // Um quadro interativo não deve esperar os vídeos da prévia.
+    if(url==='/api/preview/frame')return this._fetchMotion(url,options);
+    const queue=this._motionQueue??=[];
+    this._motionCount??=0;
+    if(this._motionCount>=3)await new Promise(resolve=>queue.push(resolve));
+    else this._motionCount++;
+    try {
+      return await this._fetchMotion(url,options);
+    } finally {
+      if(queue.length)queue.shift()();
+      else this._motionCount--;
+    }
+  }
+
+  async _fetchMotion(url, options) {
     for (let i=0; ;i++) {
       options.signal?.throwIfAborted();
       const response=await fetch(url,options);
@@ -429,12 +713,33 @@ class KlipePlayer {
 
   async _carregarLuts() {
     this._luts = new Map();
-    const gl = this.gl;
-    const root = '/' + this.cfg.videoSrc.replace(/^\/+/, '').replace(/[^/]+$/, '');
     const keys = Object.keys(this.cfg.cameraLuts || {});
-    await Promise.all(keys.map(async key => {
+    for (const clip of this.cfg.videoClips || []) {
+      for (const key of [clip.lutFrom,...KlipeLutStack.layers(clip).map(n=>n.key)]) {
+        if (KlipeLutStack.shared(key) && !keys.includes(key)) keys.push(key);
+      }
+    }
+    this._loadingLuts = new Map();
+    await Promise.all(keys.map(key=>this.prepareLut(key)));
+  }
+
+  prepareLut(key) {
+    if(this._luts.has(key)) return Promise.resolve();
+    if(!this._loadingLuts.has(key)) {
+      this._loadingLuts.set(key, this._fetchLut(key).finally(()=>this._loadingLuts.delete(key)));
+    }
+    return this._loadingLuts.get(key);
+  }
+
+  async _fetchLut(key) {
+      const gl=this.gl;
+
       if (!/^[\w-]+$/.test(key)) throw Error('Perfil de câmera inválido');
-      const res = await fetch(root+'luts/'+key+'.cube');
+      let res;
+      for(const url of KlipeLutStack.urls(this.cfg.videoSrc,key)){
+        res=await fetch(url);
+        if(res.ok)break;
+      }
       if (!res.ok) throw Error('Perfil de cor ausente: '+key);
       const rows = (await res.text()).split(/\r?\n/);
       const size = Number(rows.find(s=>s.trim().startsWith('LUT_3D_SIZE'))?.trim().split(/\s+/)[1]);
@@ -451,18 +756,120 @@ class KlipePlayer {
         data[i++] = 255;
       }
       if (i!==data.length) throw Error('LUT incompleta: '+key);
+      gl.activeTexture(gl.TEXTURE0);
       const tex = this._textura('lut:'+key);
       gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size*size,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
       this._luts.set(key,{tex,size});
-    }));
+  }
+
+  // Corrigir o aspecto antes da rotação para preservar ângulos em 16:9 e 9:16.
+  _maskPose(m,area,turn,ex){
+    for(let i=0;i<3;i++)this.gl.uniform4fv(ex[i],m.protect?.[i]||[0,0,0,0]);
+    const a=m.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a),r=this.w/this.h;
+    this.gl.uniform4f(turn,c,s/r,-s*r,c);
+    this.gl.uniform4f(area,m.x/100,m.y/100,m.w*m.scale/20000,m.h*m.scale/20000);
+  }
+  _cameraBase(raw){
+    if(!this.uGroupOn)return;
+    const gl=this.gl;
+    if(raw&&raw!==this._cameraRaw){
+      this._cameraRaw=raw;
+      const v=KlipeGrade.clean(raw);
+      this._groupActive=KlipeGrade.active(v);
+      this._groupGrade=v;
+    }
+    const active=!!(raw&&this._groupActive);
+    gl.uniform1f(this.uGroupOn,+active);
+    if(!active)return;
+    const v=this._groupGrade;
+    gl.activeTexture(gl.TEXTURE0+this._cameraUnit);
+    gl.bindTexture(gl.TEXTURE_2D,this._textura('cameraBase'));
+    gl.uniform1i(this.uGroupCube,this._cameraUnit);
+    if(this._cameraUploaded!==v){
+      const n=KlipeGrade.size;
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,n,n*n,0,gl.RGBA,gl.UNSIGNED_BYTE,KlipeGrade.cube(v));
+      this._cameraUploaded=v;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  _fineGrade(clip,transition) {
+    const gl=this.gl;
+    const raw=clip?.advancedGrade;
+    let v;
+    if(raw){
+      if(this._lastGrade!==raw){
+        this._lastGrade=raw;
+        this._fine=KlipeGrade.clean(raw);
+        this._fineActive=KlipeGrade.active(this._fine);
+      }
+      v=this._fine;
+    }
+    const see=!!((v?.mask.shape||v?.skin||v?.rangeHsl)&&this.inspectMask);
+    const active=!!(v&&this._fineActive);
+    gl.uniform1f(this.uFineInspect,see?(v.rangeHsl?3:v.skin?2:1):0);
+    if(!active&&!see){gl.uniform4f(this.uFineMode,0,0,1,0);return;}
+    const m=KlipeGrade.position(v.mask,raw.keys,(this._tempoVisual??this.t)-clip.startSec);
+    this._maskPose(m,this.uFineArea,this.uFineTurn,this.fineEx);
+    gl.uniform4f(this.uFineMode,active?1:0,m.shape,Math.max(.0001,m.soft/100),m.invert?1:0);
+    if(!active&&!(see&&(v.skin||v.rangeHsl)))return;
+    const key=JSON.stringify([v.hsl,v.curves,v.wheels,v.skin,v.rangeHsl]);
+    if(this._smallGPU&&transition){
+      gl.uniform4f(this.uFineMode,0,0,1,0);
+      if(!this._warnFine){console.warn('GPU limitada a 8 texturas. Correção avançada indisponível durante a transição entre perfis.');this._warnFine=true;}
+      return;
+    }
+    gl.activeTexture(gl.TEXTURE0+(this._smallGPU?2:8));
+    const texture=this._textura('fineGrade');
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    if(this._smallGPU)gl.uniform1i(this.uCameraB,2);else gl.uniform1i(this.uFineCube,8);
+    if(key!==this._gradeKey){
+      const n=KlipeGrade.size;
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,n,n*n,0,gl.RGBA,gl.UNSIGNED_BYTE,KlipeGrade.cube(v));
+      this._gradeKey=key;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  _serialGrades(clip,t){
+    const gl=this.gl;
+    this.serial.forEach((u,i)=>{
+      const raw=clip?.colorNodes?.[i];
+      gl.uniform1f(u.parallel,raw?.parallel===true?1:0);
+      if(!raw||this.bypassColor){
+        gl.uniform4f(u.mode,0,0,1,0);gl.uniform1f(u.inspect,0);return;
+      }
+      if(u.raw!==raw){
+        u.raw=raw;
+        u.v=KlipeGrade.clean(raw);
+        u.active=KlipeGrade.active(u.v);
+        u.key=JSON.stringify([u.v.hsl,u.v.curves,u.v.wheels,u.v.skin,u.v.rangeHsl]);
+      }
+      const m=KlipeGrade.position(u.v.mask,raw.keys,t-clip.startSec);
+      this._maskPose(m,u.area,u.turn,u.ex);
+      gl.uniform4f(u.mode,+u.active,m.shape,Math.max(.0001,m.soft/100),+m.invert);
+      const inspect=this.inspectSerial===i+1?(u.v.rangeHsl?3:u.v.skin?2:m.shape?1:0):0;
+      gl.uniform1f(u.inspect,inspect);
+      if(!u.active&&inspect<2)return;
+      gl.activeTexture(gl.TEXTURE0+9+i);
+      gl.bindTexture(gl.TEXTURE_2D,this._textura('serial'+i));
+      gl.uniform1i(u.cube,9+i);
+      if(u.uploaded!==u.key){
+        const n=KlipeGrade.size;
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,n,n*n,0,gl.RGBA,gl.UNSIGNED_BYTE,KlipeGrade.cube(u.v));
+        u.uploaded=u.key;
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    });
   }
 
   _corCamera(main) {
     const gl=this.gl;
     const t=(this._tempoVisual ?? this.t)+1e-8, cfg=this.cfg;
     const c=main && cfg.videoClips?.find(v=>v.startSec<=t && t<v.endSec);
-    const lut=c && this._luts?.get(c.cameraLut);
+    const preview=this.previewLut;
+    const nodes = c && !this.bypassColor && !this.bypassLuts ?
+      (preview&&c.startSec===preview.start&&c.endSec===preview.end ? preview.layers : KlipeLutStack.layers(c)) : [];
+    const lut = KlipeLutStack.strength(nodes[0]) && this._luts?.get(nodes[0].key);
     const prev=lut && this._luts.get(c.lutFrom);
     const fps=cfg.fps || 30;
     const n=Math.round((c?.lutFadeSec||0)*fps);
@@ -475,7 +882,21 @@ class KlipePlayer {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,(prev || lut).tex);
       gl.activeTexture(gl.TEXTURE0);
     }
-    gl.uniform4f(this.uLook,lut?.size || 0,prev?.size || 0,w,lut ? (c.lutMix??100)/100 : 0);
+    gl.uniform4f(this.uLook,lut?.size || 0,prev?.size || 0,w,lut ? KlipeLutStack.strength(nodes[0]) : 0);
+    for (let i=0;i<this.uStages.length;i++) {
+      const node=nodes[i+1], amount=KlipeLutStack.strength(node);
+      const slot=this.uStages[i], layer=amount && this._luts?.get(node.key);
+      if (layer) {
+        gl.activeTexture(gl.TEXTURE0+3+i);
+        gl.bindTexture(gl.TEXTURE_2D,layer.tex);
+        gl.uniform1i(slot.sampler,3+i);
+      }
+      gl.uniform2f(slot.grade,layer?.size || 0,layer ? amount : 0);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    this._cameraBase(!this.bypassColor&&c?.cameraGrade);
+    if(this.uFineMode)this._fineGrade(this.bypassColor?null:c,w>0);
+    this._serialGrades(c,t);
     gl.uniform1f(this.uLight,light);
   }
 
@@ -494,14 +915,31 @@ class KlipePlayer {
     };
   }
 
+  // Keep one GPU copy only on frames needing a title occlusion mask.
+  _captureSourceColor(){
+    const gl=this.gl,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    if(!w||!h)return false;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,this._textura('sourceColor'));
+    if(this._sourceWidth!==w||this._sourceHeight!==h){
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,null);
+      this._sourceWidth=w;this._sourceHeight=h;
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
+    gl.uniform2f(this.uSourceSize,w,h);
+    gl.uniform1i(this.uCameraA,1);
+    gl.activeTexture(gl.TEXTURE0);
+    return true;
+  }
+
   /** Desenha uma fonte de vídeo/imagem cobrindo o quadro inteiro. */
   _camada(chave, fonte, { alphaLateral = false, opacidade = 1, recorte = null,
-                          corrigirCor = false,
+                          corrigirCor = false, sampleSkin=false, sourceColor=false,
                           posX = 0, posY = 0, escala = 1, rotacao = 0, matrizVideo = null,
                           mascara = null } = {}) {
     if (!fonte || !fonte.videoWidth && !fonte.width) return;
     const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this._textura(chave));
+    gl.bindTexture(gl.TEXTURE_2D, this._textura(chave.startsWith('b')?'brollBuffer':chave.startsWith('t')?'titleBuffer':chave));
     try {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fonte);
     } catch { return; }   // frame ainda não decodificado
@@ -515,6 +953,13 @@ class KlipePlayer {
       const cw=Math.min(w,Math.floor(h*9/16)), ch=Math.min(h,Math.floor(cw*16/9));
       const origem=(v,n,c)=>Math.max(0,Math.min(n-c,Math.floor(n*v/100-c/2)))/n;
       gl.uniform4f(this.uJanela,origem(this.janelaShort.x,w,cw),origem(this.janelaShort.y,h,ch),cw/w,ch/h);
+    } else if (!alphaLateral && chave.startsWith('b') && fonte.videoWidth && fonte.videoHeight &&
+        /(?:^|\/)(?:base-camera-|broll_)[a-f0-9]{24}\./i.test(fonte._klipeSrc || fonte.src || '')) {
+      // Igual ao scale=increase,crop central da exportação. Preserva a geometria da câmera.
+      const ratio=(this.cfg.width||this.canvas.width)/(this.cfg.height||this.canvas.height);
+      const sourceRatio=fonte.videoWidth/fonte.videoHeight;
+      const du=Math.min(1,ratio/sourceRatio),dv=Math.min(1,sourceRatio/ratio);
+      gl.uniform4f(this.uJanela,(1-du)/2,(1-dv)/2,du,dv);
     } else gl.uniform4f(this.uJanela,0,0,1,1);
     gl.uniform1f(this.uZoom, recorte ? Math.max(0.01, q[2]) : 1.0);
     // q[4] = deslocamento vertical de UV do zoom (originY). Sempre escrito,
@@ -541,20 +986,25 @@ class KlipePlayer {
     gl.uniform1f(this.uUseVideoMatrix, matrizVideo ? 1 : 0);
     gl.uniformMatrix3fv(this.uVideoMatrix, false, matrizVideo || [1,0,0,0,1,0,0,0,1]);
 
-    gl.uniform1f(this.uAlpha, alphaLateral ? 1 : 0);
+    gl.uniform1f(this.uAlpha, sourceColor ? 2 : alphaLateral ? 1 : 0);
     gl.uniform1f(this.uOpac, opacidade);
     this._corCamera(corrigirCor);
     gl.uniform3fv(this.uMasc, mascara || [0, 0, 1]);
     const _c = this._ccAtual();
-    gl.uniform4fv(this.uCC, corrigirCor ? _c.a : [0, 0, 0, 0]);
-    gl.uniform4fv(this.uCC2, corrigirCor ? _c.b : [0, 0, 0, 0]);
+    gl.uniform4fv(this.uCC, corrigirCor&&!sampleSkin&&!this.bypassColor ? _c.a : [0, 0, 0, 0]);
+    gl.uniform4fv(this.uCC2, corrigirCor&&!sampleSkin&&!this.bypassColor ? _c.b : [0, 0, 0, 0]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   // ── mídia ────────────────────────────────────────────────────────────
   _novoVideo(src, { mudo = true } = {}) {
     const v = document.createElement('video');
-    v.src = src;
+    const replacement=this.previewSources?.[src];
+    v.src = replacement||src;
+    if(replacement)v.addEventListener('error',e=>{
+      if(v.getAttribute('src')!==replacement)return;
+      e.stopImmediatePropagation();v.src=src;
+    },{once:true});
     v.muted = mudo;
     v.playsInline = true;
     v.preload = 'auto';
@@ -583,6 +1033,7 @@ class KlipePlayer {
     // do decoder não precisamos ouvi-lo: silencia só durante este frame e
     // restaura o estado original antes de devolver o controle ao player.
     const estavaMudo = v.muted;
+    let callback,timeout,fim=false;
     v.muted = true;
     try {
       const inicio = v.play();
@@ -595,15 +1046,15 @@ class KlipePlayer {
             // do quadro antigo. Só libera o pause quando o frame apresentado
             // chegou perto do segundo realmente solicitado.
             if (alvo == null || Math.abs((meta && meta.mediaTime) - alvo) < 0.3) resolve();
-            else v.requestVideoFrameCallback(conferir);
+            else if(!fim)callback=v.requestVideoFrameCallback(conferir);
           };
-          v.requestVideoFrameCallback(conferir);
+          if(!fim)callback=v.requestVideoFrameCallback(conferir);
         }),
         // Alguns MP4s locais já exibem o quadro buscado, mas o Chromium não
         // encerra `seeking` nem chama rVFC. Não deixa o aquecimento pendurado.
-        new Promise(resolve => setTimeout(resolve, 2000)),
+        new Promise(resolve => {timeout=setTimeout(resolve, 2000)}),
       ]);
-    } catch {}
+    } catch {} finally {fim=true;globalThis.clearTimeout?.(timeout);if(callback!=null)v.cancelVideoFrameCallback?.(callback)}
     // Play pode ter assumido o vídeo principal enquanto o seek decodificava.
     // Pausá-lo aqui pararia também o relógio da composição.
     if (v === this.video && this.tocando) return;
@@ -649,7 +1100,7 @@ class KlipePlayer {
       // A duração vem do config, não do arquivo — é o único lugar que sabe
       // quanto dura uma peça que não tem fonte.
       this.duracao = this.cfg.videoDuration || 10;
-      for (const b of (this.cfg.brolls || [])) this._pedirBroll(b);
+      this._anteciparApoios(0);
       this.seek(0);
       return this;
     }
@@ -696,7 +1147,7 @@ class KlipePlayer {
     // na chave, cada tweak disparava um re-bake de segundos no servidor.
     // Campo novo que mude o DESENHO entra aqui; que mude só o ENQUADRAMENTO,
     // entra na chamada de _camada do laço de desenho.
-    const campos = ['style', 'text', 'partes', 'cena',
+    const campos = ['style', 'text', 'partes', 'cena', 'fusion',
                     'fontFamily', 'color',
                     'fontSize',
                     'font1', 'font2', 'font3', 'color1', 'color2', 'color3',
@@ -737,9 +1188,49 @@ class KlipePlayer {
 
   // Prepara só a vizinhança do playhead. Uma cena pode levar mais
   // tempo para ser codificada do que a própria entrada do título.
+  _trimTitles(now,limit=36){
+    if(!this._titulos||this._titulos.size<=limit)return;
+    const keep=new Set((this.cfg.titles||[]).filter(t=>t.startSec<=now+6&&t.endSec>=now-.5).map(t=>this._chaveTitulo(t)));
+    for(const [key,e] of this._titulos){
+      if(this._titulos.size<=limit)break;
+      if(keep.has(key)||this._cenasEmUso?.has(e.video))continue;
+      if(e.video){
+        e.video.onerror=e.video.onloadeddata=null;
+        e.video.pause();e.video.removeAttribute('src');e.video.load();e.video.remove();
+      }
+      for(const [id,item] of this._tituloPronto||[])if(item===e)this._tituloPronto.delete(id);
+      this._titulos.delete(key);
+    }
+  }
+  warmTitles(at,seconds,report){
+    clearTimeout(this._warmTimer);
+    const list=(this.cfg.titles||[]).filter(t=>t.startSec<at+seconds&&t.endSec>at)
+      .sort((a,b)=>a.startSec-b.startSec);
+    const queue=[...new Map(list.map(t=>[this._chaveTitulo(t),t])).entries()];
+    let pos=0,errors=0,current,started;
+    const next=()=>{
+      if(this._disposed)return;
+      if(this._scrub||this.tocando||Math.abs(this.t-at)>.12)return report('Pausado · '+pos+'/'+queue.length,true);
+      while(pos<queue.length){
+        const [key,t]=queue[pos];
+        if(!(this.cfg.titles||[]).includes(t)||this._chaveTitulo(t)!==key)return report('Montagem atualizada',true);
+        const ready=this._titulos.get(key);
+        if(ready?.pronto){pos++;current=null;continue}
+        if(current===key&&(ready?.erro||Date.now()-started>120000)){errors++;pos++;current=null;continue}
+        if((this._emVoo||0)<1&&!this._fila?.length&&current!==key){
+          current=key;started=Date.now();this._pedirTitulo(t,true);
+        }
+        report(pos+'/'+queue.length,false);
+        this._warmTimer=setTimeout(next,180);return;
+      }
+      report(!queue.length?'Sem títulos':(pos-errors)+'/'+pos+' prontos'+(errors?' · '+errors+' falhas':''),true);
+    };
+    next();
+  }
   _anteciparCenas(t) {
     if (this._proximaBusca != null && t >= this._proximaBusca - .12 && t < this._proximaBusca) return;
     this._proximaBusca = t + .12;
+    this._trimTitles?.(t);
     const janela = Math.min(8, 4 * Math.max(1, this._vel || 1));
     const cenas = (this.cfg.titles || [])
       .filter(c => c.style === 'cena' && c.startSec > t && c.startSec <= t + janela)
@@ -779,7 +1270,7 @@ class KlipePlayer {
     delete neutro.posX; delete neutro.posY; delete neutro.scale;
     delete neutro.rotation; delete neutro.opacity;
     this._comInicio(neutro, t);
-    this._naFila(() => this._previewRequest('/api/preview/clip', {
+    this._naFila(() => this._titulos.get(chave)!==e?null:this._previewRequest('/api/preview/clip', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: neutro, width: this.w, height: this.h,
                              fps: this.cfg.fps || 30 }),
@@ -826,7 +1317,7 @@ class KlipePlayer {
       .catch(err => {
         falhar(err.message);
         console.error('[Klipe] Falha ao preparar titulo', t.id, e.erro);
-      }));
+      }),()=>this._titulos.get(chave)===e,!antecipado);
     return e;
   }
 
@@ -878,9 +1369,12 @@ class KlipePlayer {
   /** Duas por vez. Uma sozinha deixaria o preview lento a toa; sem limite, o
    *  navegador engasga. O `finally` roda mesmo em erro — senao um pedido que
    *  falha trava a fila pra sempre. */
-  _naFila(tarefa) {
+  _naFila(tarefa,valid=()=>true,urgent=false) {
     if (!this._fila) { this._fila = []; this._emVoo = 0; }
-    this._fila.push(tarefa);
+    if(this._fila.length>8)this._fila=this._fila.filter(f=>!f.valid||f.valid());
+    const task=()=>this._disposed||!valid()?null:tarefa();
+    task.valid=valid;
+    if(urgent)this._fila.unshift(task);else this._fila.push(task);
     const anda = () => {
       while (this._emVoo < 2 && this._fila.length) {
         this._emVoo++;
@@ -1015,11 +1509,19 @@ class KlipePlayer {
         document.body.appendChild(v);
       }
       this._brolls.set(id, v);
+      const prime=()=>{
+        if(this._brolls.get(id)!==v||v.seeking)return;
+        const rel=this.t>=b.startSec && this.t<b.endSec?(this.t-b.startSec)*(b.speed||1):0;
+        const at=(b.srcStart||0)+rel;
+        if(Math.abs(v.currentTime-at)>.002)try{v.currentTime=at}catch{}
+      };
+      if(v.readyState>=1)prime();else v.addEventListener('loadedmetadata',prime,{once:true});
       // B-roll criado enquanto o preview esta pausado nunca chega a produzir
       // um frame decodificado sozinho. Acorda o decoder como ja fazemos com
       // titulos e legendas; depois redesenha o canvas no quadro atual.
       v.addEventListener('error', () => this._redesenhar(), {once:true});
       const acordar = () => {
+        if(this._brolls.get(id)!==v)return;
         // loadeddata pode chegar antes do primeiro frame ficar amostravel pelo
         // WebGL. Redesenhos curtos cobrem as duas etapas sem exigir que o
         // usuario mova o playhead uma segunda vez.
@@ -1028,6 +1530,7 @@ class KlipePlayer {
         v._klipeWarming = true;
         this._cutucar(v).finally(() => {
           v._klipeWarming = false;
+          if(this._brolls.get(id)!==v)return;
           if (this.t < b.startSec && v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime-(b.srcStart||0))>.002) {
             try { v.currentTime = b.srcStart || 0; } catch {}
           }
@@ -1101,7 +1604,11 @@ class KlipePlayer {
   }
 
   _sincronizarApoio(v, rel, rate) {
-    if (v.error || v.readyState < 2 || v._klipeWarming || v.seeking) return false;
+    if (v.error || v.readyState < 2 || v._klipeWarming) return false;
+    if (this.tocando && v.paused && !v.ended) {
+      try { v.playbackRate=rate;v.play().catch(()=>{}); } catch {}
+    }
+    if(v.seeking)return false;
     const fps = Math.max(1, this.cfg.fps || 30);
     const alvo = Number.isFinite(v.duration) ? Math.min(rel, Math.max(0, v.duration-.001)) : rel;
     const drift = alvo - v.currentTime;
@@ -1117,7 +1624,7 @@ class KlipePlayer {
       if (Math.abs(v.playbackRate-rateAdj)>.01) {
         try { v.playbackRate=rateAdj; } catch {}
       }
-      if (v.paused && !v.ended) v.play().catch(()=>{});
+
     }
     return true;
   }
@@ -1162,8 +1669,11 @@ class KlipePlayer {
       // custa 100-300ms de rede+decodificacao, e isso atrasava os SFX que
       // comecam EXATOS no gancho (os do zoom). Os de titulo nao sofriam
       // porque ja nascem 0,2s adiantados — a folga escondia a latencia.
-      if (t >= c.startSec - 3 && t < c.startSec) {
-        const k = c.id || (c.src + '@' + c.startSec);
+      if (t < c.startSec - 3 || t >= c.endSec) continue;
+      const bus=(this.cfg.sfx||[]).includes(c)?'sfx':'music';
+      const chaveAudio=bus+'|'+c.src+'|'+(c.id||c.startSec);
+      if (t < c.startSec) {
+        const k = chaveAudio;
         if (!this._audios.has(k)) {
           const pre = new Audio('/' + String(c.src).replace(/^\/+/, ''));
           pre.preload = 'auto';
@@ -1175,7 +1685,7 @@ class KlipePlayer {
       // O estado do editor entrega os SFX SEM id — com chave `undefined`,
       // os 20 clipes dividiam UM <audio> e saia sempre o mesmo som. A chave
       // precisa ser unica por clipe mesmo sem id.
-      const chave = c.id || (c.src + '@' + c.startSec);
+      const chave = chaveAudio;
       ativos.add(chave);
       let a = this._audios.get(chave);
       if (!a) {
@@ -1196,16 +1706,28 @@ class KlipePlayer {
       const fo = Number(c.fadeOut) || 0;
       if (fi > 0 && relC < fi) ganho *= Math.max(0, relC / fi);
       if (fo > 0 && restante < fo) ganho *= Math.max(0, restante / fo);
+      const routed=globalThis.KlipeAudio?.route(this,a,bus,c);
+      if(!routed&&globalThis.KlipeMix){
+        ganho*=KlipeMix.factor(c,relC);
+      }else if(!routed&&bus==='sfx'&&c.sfxGainDb){
+        ganho*=c.sfxGainDb<=-60?0:10**(Math.min(12,c.sfxGainDb)/20);
+      }
       a.volume = Math.max(0, Math.min(1, ganho));
       a.playbackRate = this._vel || 1;
       const rel = (t - c.startSec) + (c.srcStart || 0);
       if (Math.abs(a.currentTime - rel) > (this.tocando && !a.paused ? .12 : .5 / (this.cfg.fps || 30))) { try { a.currentTime = rel; } catch {} }
       if (this.tocando && a.paused) a.play().catch(() => {});
+      if(this.endurance&&!a.paused&&a.readyState>=2)this.endurance.sounds.add(chave);
       if (!this.tocando && !a.paused) a.pause();
     }
     // saiu da janela = para na hora, senão o whoosh vaza pelo clipe seguinte
     for (const [id, a] of this._audios) {
       if (!ativos.has(id) && !a.paused) a.pause();
+      if (!ativos.has(id) && this._audios.size > 48 && !clips.some(c =>
+          t >= c.startSec - 3 && t < c.endSec && id.endsWith('|'+c.src+'|'+(c.id||c.startSec)))) {
+        globalThis.KlipeAudio?.release(a);
+        a.removeAttribute('src');a.load();this._audios.delete(id);
+      }
     }
   }
 
@@ -1271,6 +1793,21 @@ class KlipePlayer {
     return [-e, -e, e, e, uvOffY];
   }
 
+  skinFrame(){
+    if(!this.video||this.video.seeking||this.video.readyState<2)throw Error('Aguarde o vídeo parar no quadro.');
+    const w=this.w,h=this.h,k=Math.min(1,896/Math.max(w,h));
+    const c=document.createElement('canvas');
+    c.width=Math.round(w*k);c.height=Math.round(h*k);
+    const gl=this.gl;
+    try{
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      this._camada('fonte',this.video,{recorte:this._recorteZoom(this._tempoDoQuadro?.()??this.t),
+        corrigirCor:true,matrizVideo:[1,0,0,0,1,0,0,0,1],sampleSkin:true});
+      c.getContext('2d').drawImage(this.canvas,0,0,c.width,c.height);
+    }finally{this.desenhar()}
+    return c;
+  }
+
   _videoTransform(t) {
     const clips = this.cfg.videoClips || [];
     const c = clips.length ? (clips.find(c => t >= c.startSec && t < c.endSec) || {}) :
@@ -1284,15 +1821,28 @@ class KlipePlayer {
 
   _anteciparApoios(t) {
     const janela=3*Math.max(1,this._vel || 1);
+    const ativos=new Set(),futuros=[];
     for (const b of this.cfg.brolls || []) {
-      if (b.startSec > t+janela || b.endSec<=t || !b.src) continue;
-      this._pedirBroll(b);
+      if (b.startSec>t+janela || b.endSec<=t || !b.src) continue;
+      if (b.startSec>t) futuros.push(b);
+      else { ativos.add(b.id||b.src);this._pedirBroll(b); }
+    }
+    for (const b of futuros.sort((a,b)=>a.startSec-b.startSec).slice(0,6)) {
+      ativos.add(b.id||b.src);this._pedirBroll(b);
+    }
+    if(!this._brolls)return;
+    for (const [id,v] of this._brolls) {
+      if(this._brolls.size<=Math.max(8,ativos.size))break;
+      if(ativos.has(id))continue;
+      this._brolls.delete(id);
+      try{v.pause();v.removeAttribute('src');v.load();v.remove()}catch{}
     }
   }
 
   // ── desenho ──────────────────────────────────────────────────────────
-  desenhar() {
-    const gl = this.gl, t = this._tempoDoQuadro?.() ?? this.t;
+  desenhar(scrubFrame=null) {
+    if(this._scrub&&!scrubFrame)return;
+    const gl = this.gl, t = scrubFrame?.time ?? this._tempoDoQuadro?.() ?? this.t;
     // Um monitor de 165 Hz pode pedir sete composições do mesmo frame de 24 fps.
     // Com várias cenas simultâneas isso atrasava a decodificação do próximo.
     const agrupavel = this.tocando && this.video && !this.video.seeking &&
@@ -1305,10 +1855,20 @@ class KlipePlayer {
       this._anteciparApoios?.(t);
       this._proximoApoio=t+.25;
     }
-    this._tocarAudios(this.t);
-    if (this.video?.seeking && (!this.tocando || this.video.readyState < 2)) return;
+    if(!scrubFrame){
+      globalThis.KlipeAudio?.route(this,this.video,"voice");
+      this._tocarAudios(this.t);
+      if(this.video?.seeking&&(!this.tocando||this.video.readyState<2))return;
+    }
     let cutoutsReady = true;
     for (const b of (this.cfg.brolls || [])) {
+      if(scrubFrame){
+        if(t>=b.startSec&&t<b.endSec){
+          const v=this._brolls.get(b.id||b.src);
+          this._scrubLayer(v,(b.srcStart||0)+(t-b.startSec)*(b.speed||1));
+        }
+        continue;
+      }
       if (!b.alpha || !b.foreground) {
         // Pré-carregue antes do corte. Nunca deixe o relógio do apoio rodar fora dele.
         if (t < b.startSec || t >= b.endSec) {
@@ -1332,7 +1892,7 @@ class KlipePlayer {
         }
         continue;
       }
-      if (t >= b.startSec - 2 && t < b.startSec) this._pedirBroll(b);
+
       if (t < b.startSec || t >= b.endSec) {
         this._brolls?.get(b.id || b.src)?.pause();
         continue;
@@ -1374,14 +1934,17 @@ class KlipePlayer {
     // o catalogo desenha os titulos sobre ele, como folha em branco.
     if (this.video) {
       const transform = this._videoTransform(t);
-      this._camada('fonte',this.video,{recorte:this._recorteZoom(t),corrigirCor:true,...transform});
+      this._camada('fonte',scrubFrame?.video||this.video,{recorte:this._recorteZoom(t),corrigirCor:true,...transform});
     }
+
+    const sourceColor=this.video && (this.cfg.brolls||[]).some(b=>
+      t>=b.startSec && t<b.endSec && KlipeBrollAnim.useSourceColor(b)) && this._captureSourceColor();
 
     const paintBrolls = (foreground) => {
     for (const b of (this.cfg.brolls || [])) {
       if (!!b.foreground !== foreground || t < b.startSec || t >= b.endSec) continue;
-      const v = this._pedirBroll(b);
-      if (v.error || v._klipeWarming || v.seeking || v.readyState < 2) continue;
+      const v = scrubFrame?this._brolls.get(b.id||b.src):this._pedirBroll(b);
+      if (!v||v.error || v._klipeWarming || v.seeking || v.readyState < 2) continue;
       const rel = t - b.startSec;
       let op = 1;
       if (b.fadeIn) op = Math.min(op, rel / b.fadeIn);
@@ -1396,15 +1959,18 @@ class KlipePlayer {
       // keyframes de posição/escala e degradê: a pose sai do instante dentro
       // do CLIPE, a mesma conta que o render usa para assar o b-roll
       const pose = KlipeBrollAnim.pose(b, rel);
+      this.endurance?.shots.add(b.id||b.src);
       this._camada('b' + (b.id || b.src), v,
                    { opacidade: Math.max(0, Math.min(1, op)),
                      alphaLateral: !!b.alpha,
+                     sourceColor: sourceColor && KlipeBrollAnim.useSourceColor(b),
                      posX: pose.posX, posY: pose.posY,
                      escala: pose.scale,
                      mascara: KlipeBrollAnim.mascara(b) });
     }
 
     };
+    if(!scrubFrame&&typeof window!=='undefined')window.KlipeColor?.sample(this);
     paintBrolls(false);
     // A timeline agrupa por trilha. Como no render por título (forge_render),
     // desenhe primeiro quem entrou antes. Em empate, preserve a ordem recebida.
@@ -1413,7 +1979,7 @@ class KlipePlayer {
       .sort((a,b) => a.startSec - b.startSec);
     const idsAtivos = new Set(titulosAtivos.map(tt => tt.id ?? tt.startSec));
     const videosEmUso = new Set();
-    for (const [id, quadro] of (this._quadrosTitulos || [])) {
+    if(!scrubFrame)for (const [id, quadro] of (this._quadrosTitulos || [])) {
       if (idsAtivos.has(id)) continue;
       quadro.controller.abort();
       quadro.bitmap?.close();
@@ -1421,8 +1987,9 @@ class KlipePlayer {
     }
     for (const tt of titulosAtivos) {
       if (t < tt.startSec || t >= tt.endSec) continue;
-      let e = this._pedirTitulo(tt);
-      const quadro = !this.tocando ? this._pedirQuadroTitulo(tt, t - tt.startSec) : null;
+      const dragging3d = !this.tocando && tt.opcoes?.klipeVolume?.version===3 && globalThis.KlipeFusion?.moving?.(tt.id);
+      let e = scrubFrame ? (this._titulos.get(this._chaveTitulo(tt))||{pronto:false}) : dragging3d ? {pronto:false} : this._pedirTitulo(tt);
+      const quadro = !scrubFrame&&!this.tocando ? this._pedirQuadroTitulo(tt, t - tt.startSec) : null;
       if (!e.pronto || !e.video) {
         // o clipe novo ainda esta assando — desenha o ultimo bom deste
         // titulo em vez de sumir com ele da tela
@@ -1432,7 +1999,9 @@ class KlipePlayer {
             (tt.style !== 'efeito' || velho.inicio === tt.startSec)) e = velho;
       }
       if (!quadro?.bitmap && (!e.pronto || !e.video)) continue;
-      if (!quadro?.bitmap) {
+      if(scrubFrame){
+        if(!this._scrubLayer(e.video,t-tt.startSec))continue;
+      }else if (!quadro?.bitmap) {
         if (tt.style === 'cena') {
           videosEmUso.add(e.video);
           this._sincronizarCena(e.video, t - tt.startSec);
@@ -1442,6 +2011,7 @@ class KlipePlayer {
       // As transformacoes moram AQUI, nao no clipe assado — mesma conta do
       // render (scale/rotate/overlay) e do motor. posY do painel e positivo
       // pra cima; o _camada quer positivo pra baixo, dai o sinal.
+      this.endurance?.titles.add(tt.id??tt.startSec);
       this._camada('t' + (tt.id || tt.startSec), quadro?.bitmap || e.video, {
         alphaLateral: !quadro?.bitmap,
         posX: tt.posX || 0,
@@ -1452,6 +2022,10 @@ class KlipePlayer {
       });
     }
 
+    if(scrubFrame){
+      paintBrolls(true);
+      return;
+    }
     for (const v of this._cenasEmUso || []) {
       if (!videosEmUso.has(v)) {
         v.pause();
@@ -1469,6 +2043,8 @@ class KlipePlayer {
       this._sincronizar(usar.video, t - usar.inicio);
       this._camada('ov', usar.video, { alphaLateral: true });
     }
+    this.onCleanFrame?.(this.canvas,t);
+    if(this.tocando)this.endurance?.draw(t);
     // pede o próximo pedaço antes de chegar nele, senão a legenda pisca no
     // corte a cada 30s enquanto o novo assa
     if (this.tocando && (t % KlipePlayer.JANELA_S) > KlipePlayer.JANELA_S - 8) {
@@ -1516,14 +2092,187 @@ class KlipePlayer {
   _alvoVideo(t) {
     const recorte = (this.cfg.brolls || []).some(b => b.alpha && b.foreground && t >= b.startSec && t < b.endSec);
     // Em montagens, o deslocamento legado de +1 quadro pode atravessar o corte.
-    const preciso = !!this.janelaShort || recorte || this.cfg.videoClips?.length > 1 || !!this.cfg.zooms?.length;
+    const preciso = !!this.janelaShort || !!this.cfg.multicam || recorte || this.cfg.videoClips?.length > 1 || !!this.cfg.zooms?.length ||
+      /(?:^|\/)(?:base-camera|estudio-azul)-[a-f0-9]{24}\.mp4$/i.test(this.cfg.videoSrc||'');
     const fps=Math.max(1,this.cfg.fps || 30);
     const alvo = preciso && !recorte && t > 0 ? (Math.floor(t*fps+1e-7)+.05)/fps :
       (t > 0 && !recorte ? t+1/fps : t);
     return { alvo:Math.min(alvo,this.duracao)+(this.janelaShort?.inicio || 0), recorte, preciso };
   }
 
+  async prepareScrub(create){
+    const source=this.cfg.videoSrc;
+    if(!this.video||!source||this._disposed||typeof document==='undefined')return;
+    if(this._proxySource!==source){
+      this._clearScrubProxy();
+      this._proxySource=source;
+    }
+    if(this._loadingScrub&&create)this._loadingScrub.create=true;
+    if(this._scrubProxy||this._loadingScrub||this._scrubPoll||this._scrubFailed)return;
+    const token=this._loadingScrub={};
+    try{
+      const r=await fetch('/api/preview/scrub?source='+encodeURIComponent(source)+(create?'&create=1':''),{
+        method:'POST',headers:{'X-Klipe-Preview':'1'},cache:'no-store'
+      });
+      if(!r.ok)throw Error('Prévia local indisponível');
+      const data=await r.json();
+      if(token!==this._loadingScrub||this.cfg.videoSrc!==source)return;
+      if(data.state==='ready'){
+        // Cópias pequenas podem ficar inteiras no navegador. Evita um pedido
+        // HTTP Range por salto, principalmente quando a direção é invertida.
+        let url=data.url;
+        try{
+          this._proxyAbort=new AbortController();
+          const res=await fetch(url,{signal:this._proxyAbort.signal});
+          const size=Number(res.headers.get('content-length'));
+          if(res.ok&&size>0&&size<=96*1024*1024){
+            const blob=await res.blob();
+            if(token!==this._loadingScrub||this.cfg.videoSrc!==source)return;
+            if(blob.size===size)url=this._scrubUrl=URL.createObjectURL(blob);
+          }else await res.body?.cancel();
+        }catch{}
+        if(token!==this._loadingScrub||this.cfg.videoSrc!==source)return;
+        const v=this._scrubProxy=this._novoVideo(url);
+        v.style.cssText='position:fixed;width:2px;height:2px;pointer-events:none;opacity:.001;top:0;left:0';
+        v.addEventListener('error',()=>{this._scrubFailed=true},{once:true});
+        document.body.appendChild(v);
+      }else if(data.state==='idle'&&token.create){
+        this._loadingScrub=null;
+        this.prepareScrub(true);
+      }else if(data.state==='running'||((token.create||create)&&data.state==='busy')){
+        create=create||token.create;
+        this._scrubPoll=setTimeout(()=>{this._scrubPoll=null;this.prepareScrub(create)},2000);
+      }else if(data.state==='failed')this._scrubFailed=true;
+    }catch{if(token===this._loadingScrub)this._scrubFailed=true}
+    finally{if(token===this._loadingScrub)this._loadingScrub=null}
+  }
+
+  _cacheScrub(v,key){
+    const w=v.videoWidth,h=v.videoHeight;
+    if(!w||!h||w*h>640*640||typeof document==='undefined')return;
+    const frames=this._scrubFrames??=new Map();
+    const count=Math.min(24,Math.floor(6*1024*1024/(w*h)));
+    if(frames.has(key))return;
+    let frame;
+    if(frames.size>=count){
+      const first=frames.keys().next().value;
+      frame=frames.get(first);frames.delete(first);
+    }else frame=document.createElement('canvas');
+    if(frame.width!==w||frame.height!==h){frame.width=w;frame.height=h;}
+    frame.videoWidth=w;frame.videoHeight=h;frame.readyState=4;frame.currentTime=v.currentTime;
+    const ctx=frame.getContext('2d',{alpha:false});
+    if(!ctx)return;
+    ctx.drawImage(v,0,0);
+    frames.set(key,frame);
+  }
+  _clearScrubProxy(){
+    this._scrubFrames?.clear();
+    clearTimeout(this._scrubPoll);
+    this._scrubPoll=this._loadingScrub=null;
+    this._scrubFailed=false;
+    const v=this._scrubProxy;
+    if(v){v.pause();v.removeAttribute('src');v.load();v.remove()}
+    this._scrubProxy=null;
+    this._proxyAbort?.abort();
+    this._proxyAbort=null;
+    if(this._scrubUrl)URL.revokeObjectURL(this._scrubUrl);
+    this._scrubUrl=null;
+  }
+
+  _scrubLayer(v,time){
+    if(!v||v.error||v.seeking||v.readyState<2||v._klipeWarming)return false;
+    if(Math.abs(v.currentTime-time)<.09)return true;
+    try{v.currentTime=Math.max(0,time)}catch{}
+    return false;
+  }
+
+  scrub(sec){
+    if(!this.video||this.tocando)return;
+    this.t=Math.max(0,Math.min(sec,this.duracao||sec));
+    let s=this._scrub;
+    if(!s){
+      this._busca=(this._busca||0)+1;
+      this._quadro=null;
+      this.prepareScrub(true);
+      s=this._scrub={target:this.t,shown:-1,raf:0,busy:false};
+      if(this.onScrubStats)s.stats={start:performance.now(),frames:0,proxies:0,changes:0,last:-1};
+    }
+    s.target=this.t;
+    clearTimeout(s.idle);
+    // Parou sobre um ponto, mesmo segurando o mouse: terminar a composição.
+    s.idle=setTimeout(()=>{if(this._scrub===s)this.seek(s.target)},180);
+    this._nextScrub(s);
+  }
+
+  _nextScrub(s){
+    if(this._scrub!==s||s.busy||s.raf||s.shown===s.target)return;
+    s.raf=requestAnimationFrame(()=>{
+      s.raf=0;
+      if(this._scrub!==s)return;
+      const proxy=this._scrubProxy;
+      const v=proxy&&!proxy.error&&proxy.readyState>=2&&this.cfg.videoSrc===this._proxySource?proxy:this.video;
+      if(!v)return;
+      const time=s.target;
+      const raw=time+(this.janelaShort?.inicio||0);
+      const target=Math.max(0,Math.min(raw,Number.isFinite(v.duration)?v.duration-.001:raw));
+      const key=Math.floor(target*12+1e-6);
+      const cached=v===proxy&&this._scrubFrames?.get(key);
+      if(cached){
+        s.shown=time;
+        this.desenhar({video:cached,time});
+        if(s.stats){
+          const a=s.stats;a.frames++;a.proxies++;a.hits=(a.hits||0)+1;
+          if(key!==a.last){a.changes++;a.last=key;}
+        }
+        return this._nextScrub(s);
+      }
+      s.busy=true;
+      // Uma busca por vez. Não cancelar o quadro em decodificação a cada pixel.
+      const finish=()=>{
+        if(this._scrub!==s||v.seeking||v.readyState<2)return;
+        s.cancel();
+        s.shown=time;
+        this.desenhar({video:v,time});
+        if(v===proxy&&Math.abs(v.currentTime-target)<.002)this._cacheScrub(v,key);
+        if(s.stats){
+          const a=s.stats;
+          a.frames++;
+          if(v===proxy)a.proxies++;
+          const frame=Math.floor(v.currentTime*(v===proxy?12:this.cfg.fps||30));
+          if(frame!==a.last){a.changes++;a.last=frame}
+        }
+        this._nextScrub(s);
+      };
+      const retry=setTimeout(()=>{
+        if(this._scrub!==s)return;
+        s.cancel();
+        this._nextScrub(s);
+      },280);
+      s.cancel=()=>{
+        clearTimeout(retry);
+        v.removeEventListener('seeked',finish);
+        v.removeEventListener('loadeddata',finish);
+        s.busy=false;
+      };
+      if(!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-target)<.001)return finish();
+      v.addEventListener('seeked',finish);
+      v.addEventListener('loadeddata',finish);
+      try{v.currentTime=target}catch{s.cancel()}
+    });
+  }
+
+  _stopScrub(){
+    const s=this._scrub;
+    if(!s)return;
+    this._scrub=null;
+    clearTimeout(s.idle);
+    cancelAnimationFrame(s.raf);
+    s.cancel?.();
+    if(s.stats)this.onScrubStats?.({...s.stats,ms:Math.round(performance.now()-s.stats.start)});
+  }
+
   seek(sec) {
+    this._stopScrub();
     this.t = Math.max(0, Math.min(sec, this.duracao || sec));
     // Reserve a conexão antes dos pedidos de imagens dos títulos e dos SFX.
     this._anteciparApoios(this.t);
@@ -1604,17 +2353,21 @@ class KlipePlayer {
 
   play() {
     if (this.tocando) return;
+    if(this._scrub)this.seek(this.t);
+    globalThis.KlipeAudio?.start(this);
     this.tocando = true;
     if (this.video) {
       this.video.muted = false;
       this.video.play().catch(() => {});
     }
+    let lastUI=-1;
     const laco = () => {
       if (!this.tocando) return;
       // sem fonte nao ha relogio de video: o tempo anda pelo proprio laco
       if (this.video) { this._observarQuadro(); this.t = Math.max(0,this.video.currentTime-(this.janelaShort?.inicio || 0)); }
       this.desenhar();
-      if (this.aoAtualizar) this.aoAtualizar(this.t);
+      const frame=Math.floor(this.t*Math.min(this.cfg.fps||30,60));
+      if (this.aoAtualizar && frame!==lastUI) { lastUI=frame; this.aoAtualizar(this.t); }
       this._raf = requestAnimationFrame(laco);
     };
     laco();
@@ -1652,18 +2405,23 @@ class KlipePlayer {
   }
 
   destruir() {
+    clearTimeout(this._warmTimer);
+    this._disposed=true;
+    this._stopScrub();this._clearScrubProxy();
     this.pause();
+    for(const t of new Set(this._texturas?.values()||[]))this.gl.deleteTexture(t);
+    this._texturas?.clear();
     this.monitorCleanup?.();
     this._cenasEmUso?.clear();
     for (const v of this._luts?.values() || []) this.gl.deleteTexture(v.tex);
-    if (this.video) this.video.src = '';
+    if (this.video) { globalThis.KlipeAudio?.release(this.video);this.video.src = '';this.video.remove?.(); }
     for (const v of this._brolls.values()) { v.src = ''; v.remove(); }
     for (const e of this._titulos.values()) if (e.video) e.video.src = '';
     this.invalidarLegendas();
     for (const a of this._audios.values()) { a.pause(); a.src = ''; }
     this._audios.clear();
     clearTimeout(this._reverQuadro);
-    this._titulos.clear();
+    this._titulos.clear();this._tituloPronto?.clear();
     for (const e of (this._quadrosTitulos?.values() || [])) {
       e.controller.abort();
       e.bitmap?.close();
@@ -1678,3 +2436,4 @@ class KlipePlayer {
 KlipePlayer.JANELA_S = 30;
 
 if (typeof window !== 'undefined') window.KlipePlayer = KlipePlayer;
+if(typeof module!=='undefined'&&module.exports)module.exports.KlipePlayer=KlipePlayer;
