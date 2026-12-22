@@ -47,6 +47,19 @@ echo "Pode deixar a janela aberta e ir fazendo outra coisa."
 
 # ── 1. Homebrew, Node 22, Python 3.11, FFmpeg ───────────────────────────────
 passo "1/5  Programas de base"
+if [ "${KLIPE_USAR_PATH:-0}" = "1" ]; then
+  # Em máquinas já preparadas, inclusive Intel sem binários do Homebrew.
+  for programa in node npm python3.11 ffmpeg ffprobe git; do
+    command -v "$programa" >/dev/null || falha "falta $programa no PATH."
+  done
+  NODE_BIN="$(dirname "$(command -v node)")"
+  "$NODE_BIN/node" -e 'process.exit(Number(process.versions.node.split(".")[0]) === 22 ? 0 : 1)' \
+    || falha "KLIPE_USAR_PATH requer Node 22."
+  PY311="$(command -v python3.11)"
+  FFMPEG="$(command -v ffmpeg)"
+  FFPROBE="$(command -v ffprobe)"
+  MEDIA_BIN="$(dirname "$FFMPEG")"
+else
 if [ -x /opt/homebrew/bin/brew ]; then eval "$(/opt/homebrew/bin/brew shellenv)"
 elif [ -x /usr/local/bin/brew ]; then eval "$(/usr/local/bin/brew shellenv)"; fi
 if ! command -v brew >/dev/null 2>&1 && [ "$SEM_PERGUNTAS" = "1" ]; then
@@ -77,10 +90,11 @@ if [ ! -x "$FFMPEG" ] || [ ! -x "$FFPROBE" ]; then
   FFMPEG="$MEDIA_BIN/ffmpeg"
   FFPROBE="$MEDIA_BIN/ffprobe"
 fi
+fi
 for x in "$NODE_BIN/node" "$NODE_BIN/npm" "$PY311" "$FFMPEG" "$FFPROBE"; do
   [ -x "$x" ] || falha "depois de instalar, nao achei $x."
 done
-export PATH="$NODE_BIN:$MEDIA_BIN:$(brew --prefix)/bin:$PATH"
+export PATH="$NODE_BIN:$MEDIA_BIN:$PATH"
 ok "Node $("$NODE_BIN/node" -v), Python 3.11 e FFmpeg"
 
 # ── 2. Codigo em ~/Klipe, pelo git (o botao Atualizar do Klipe usa o git) ────

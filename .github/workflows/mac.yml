@@ -34,6 +34,33 @@ jobs:
       - name: Branch local para o instalador clonar
         run: git checkout -B instalador-ci
 
+      - uses: actions/setup-node@v4
+        if: runner.arch == 'X64'
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        if: runner.arch == 'X64'
+        with:
+          python-version: '3.11'
+      - name: FFmpeg e FFprobe pré-compilados para Mac Intel
+        if: runner.arch == 'X64'
+        id: midia
+        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462
+        with:
+          environment-name: midia
+          create-args: -c conda-forge ffmpeg=9.1.0=gpl_*
+          init-shell: none
+          generate-run-shell: false
+      - name: Usar as ferramentas preparadas no Intel
+        if: runner.arch == 'X64'
+        env:
+          MIDIA: ${{ steps.midia.outputs.environment-path }}
+        run: |
+          "$MIDIA/bin/ffmpeg" -hide_banner -encoders | grep libx264
+          "$MIDIA/bin/ffprobe" -version
+          echo "$MIDIA/bin" >> "$GITHUB_PATH"
+          echo "KLIPE_USAR_PATH=1" >> "$GITHUB_ENV"
+
       - name: Instalar o editor sem interação
         env:
           KLIPE_SEM_PERGUNTAS: "1"
@@ -45,11 +72,12 @@ jobs:
         run: |
           bash "mac/Instalar Klipe.command" < /dev/null | tee "$RUNNER_TEMP/instalar.log"
           grep -q "KLIPE_INSTALADO_OK" "$RUNNER_TEMP/instalar.log"
+          cd "$KLIPE_HOME"
+          .venv/bin/python -c 'import json, os; print(os.path.dirname(json.load(open(".klipe-runtime.json"))["node"]))' >> "$GITHUB_PATH"
 
       - name: Exportar e conferir Full HD e UHD
         working-directory: ${{ runner.temp }}/Klipe
         run: |
-          export PATH="$(brew --prefix node@22)/bin:$PATH"
           .venv/bin/python tools/laboratorio.py
       - uses: actions/upload-artifact@v4
         with:
@@ -84,13 +112,13 @@ jobs:
         env:
           KLIPE_FFMPEG: 'C:\ffmpeg\bin\ffmpeg.exe'
           KLIPE_FFPROBE: 'C:\ffmpeg\bin\ffprobe.exe'
-        run: PATH="$(brew --prefix node@22)/bin:$PATH" .venv/bin/python tools/verificar_ffmpeg.py
+        run: .venv/bin/python tools/verificar_ffmpeg.py
 
       - name: Testes do Klipe no Mac
         working-directory: ${{ runner.temp }}/Klipe
         run: |
           export PYTHON="$PWD/.venv/bin/python"
-          export PATH="$PWD/.venv/bin:$(brew --prefix node@22)/bin:$PATH"
+          export PATH="$PWD/.venv/bin:$PATH"
           .venv/bin/python -m unittest discover -s tests -p "test_*.py"
           node --test tests/*.test.cjs *.test.js
 

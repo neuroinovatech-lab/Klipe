@@ -8,8 +8,11 @@ const {hasVideoTransform} = require('./public/klipe-background');
 
 function resolveMedia(publicDir, slug, src) {
   if (typeof src !== 'string' || !src || src.includes('\0') || path.isAbsolute(src) || src.includes('\\')) throw Error('Caminho de midia invalido.');
-  const file = path.resolve(publicDir, src);
-  const roots = [path.join(publicDir,'projects',slug), ...['sfx','music','fonts','brolls'].map(d=>path.join(publicDir,d))];
+  // macOS may expose /private/var as /var. Canonicalize only the trusted
+  // base so links inside public cannot redefine the allowed directories.
+  const base = fs.realpathSync(publicDir);
+  const file = path.resolve(base, src);
+  const roots = [path.join(base,'projects',slug), ...['sfx','music','fonts','brolls'].map(d=>path.join(base,d))];
   if (!roots.some(r=>file.startsWith(r+path.sep))) throw Error('Midia fora do projeto ou biblioteca.');
   const real = fs.realpathSync(file);
   if (!roots.some(r=>real.startsWith(path.resolve(r)+path.sep))) throw Error('Midia aponta para fora do projeto.');

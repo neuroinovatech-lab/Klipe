@@ -6,6 +6,8 @@ Cada envio à `main` e cada pull request iniciam instalações independentes em 
 
 ## O que o teste mede
 
+O Mac Apple Silicon usa o instalador padrão com Homebrew. O Mac Intel usa Node 22, Python 3.11 e FFmpeg com FFprobe pré-compilados antes de executar o instalador com `KLIPE_USAR_PATH=1`. Essa opção evita compilar as dependências do Homebrew no Intel e exige as ferramentas no PATH. A instalação dos pacotes do Klipe e a verificação de vídeo rodam nos dois Macs.
+
 - O instalador localiza FFmpeg e FFprobe e testa um MP4 com espaços e acentos no nome. O laboratório injeta caminhos de outro sistema para conferir a recuperação.
 - O editor exporta uma cena sintética de um segundo a 24 fps em 1920 × 1080 e 3840 × 2160. O teste exige 24 quadros H.264 decodificáveis e áudio AAC estéreo. Usa CPU para comparar as plataformas em condições semelhantes.
 - Uma LUT troca vermelho e azul. Uma máscara do Fusion move partículas com transparência. Em cinco quadros, o teste compara as áreas visíveis do MP4 com o desenho original e a prévia H.264. Exige interseção sobre união acima de 78% em cada amostra.

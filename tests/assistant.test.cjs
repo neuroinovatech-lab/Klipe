@@ -88,6 +88,23 @@ test('media resolver isolates projects and denies traversal',()=>{
       assert.throws(()=>resolveMedia(root,'a',src));
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+test('media resolver accepts an aliased public root but isolates linked folders inside it',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'klipe-media-'));
+  try {
+    const base=path.join(dir,'public'), alias=path.join(dir,'alias');
+    const a=path.join(base,'projects','a'), b=path.join(base,'projects','b');
+    fs.mkdirSync(a,{recursive:true});
+    fs.mkdirSync(b);
+    fs.writeFileSync(path.join(a,'v.mp4'),'a');
+    fs.writeFileSync(path.join(b,'v.mp4'),'b');
+    fs.symlinkSync(base,alias,'junction');
+    fs.symlinkSync(b,path.join(a,'outside'),'junction');
+    fs.symlinkSync(b,path.join(base,'sfx'),'junction');
+    assert.equal(resolveMedia(alias,'a','projects/a/v.mp4'),fs.realpathSync(path.join(a,'v.mp4')));
+    for(const src of ['projects/a/outside/v.mp4','sfx/v.mp4'])
+      assert.throws(()=>resolveMedia(alias,'a',src),/fora do projeto/);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
 test('source analysis rejects active transforms but accepts disabled or anchor-only changes',()=>{
   const {hasVideoTransform}=require('../public/klipe-background');
   for(const change of [{scale:1.2},{scaleX:1.2},{scaleY:.8},{rotation:20},{posY:5},{pitch:4},{yaw:7},{flipX:true},{flipY:true}]){
